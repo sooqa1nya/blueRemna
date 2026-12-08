@@ -2,7 +2,7 @@ import { Composer } from 'gramio';
 import * as keyboard from '../keyboards/index.js';
 import { calcSale, finalPrice } from '../utils/final-price.js';
 import { addRefBalance } from '../utils/add-ref-balance.js';
-import { setRefBalance } from '../database/users.js';
+import { debitRefBalance, updateRefBalance } from '../database/users.js';
 import { getPlanById } from '../database/sub_plans.js';
 import { platega } from '../services/platega/index.js';
 import { getPriceById } from '../database/sub_prices.js';
@@ -178,8 +178,13 @@ ${hosts ? `Доступ к серверам:
         const [price] = await getPriceById(context.queryData.priceId);
         const fPrice = Number(await finalPrice(String(price.amount), context.dbuser!.sale));
 
-        if (!context.dbuser || Number(context.dbuser.ref_balance) < fPrice) {
+        if (!context.dbuser) {
             return context.answerCallbackQuery('❌ Недостаточно средств');
+        }
+
+        const debited = await debitRefBalance(context.from.id, fPrice, context.dbuser.ref_balance);
+        if (!debited) {
+            return context.answerCallbackQuery('❌ Баланс изменился. Попробуйте оплатить снова');
         }
 
         try {
@@ -193,10 +198,31 @@ ${hosts ? `Доступ к серверам:
             await userSubUpdate(context.from.id, undefined, Number(price.days));
         } catch (e) {
             console.error('Ошибка sub-payment => userSubUpdate', e);
-            await context.answerCallbackQuery('❌ Ошибка выдачи подписки');
+            try {
+                await updateRefBalance(context.from.id, fPrice);
+            } catch (refundError) {
+                console.error('Ошибка возврата реф. баланса после неудачной выдачи подписки', refundError);
+                await context.answerCallbackQuery('❌ Ошибка выдачи подписки и возврата средств. Обратитесь в поддержку');
+                return;
+            }
+            await context.answerCallbackQuery('❌ Ошибка выдачи подписки. Средства возвращены');
+            return;
         }
 
-        await setRefBalance(context.from.id, Number(context.dbuser.ref_balance) - fPrice);
+        const text = `
+✅ Подписка активирована
+
+ℹ️ Подключение
+ <i>- Если у вас установлен Happ, нажмите кнопку "Подключить в Happ"
+ - У вас другой клиент? Нажмите кнопку "Скопировать" и добавьте ключ вручную</i>
+
+<b>❗️ Если вы не разобрались как подключиться к VPN нажмите кнопку "Помощь с подключением" или обратитесь в поддержку</b>
+`;
+
+        await context.editText(text, {
+            parse_mode: 'HTML',
+            reply_markup: await keyboard.copyWebappMenuKeyboard('👤 Профиль', String(context.from.id))
+        });
     })
 
     // Проверка оплаты

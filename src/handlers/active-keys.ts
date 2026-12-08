@@ -3,8 +3,8 @@ import * as keyboard from '../keyboards/index.js';
 import { remnawave } from '../services/remnawave/index.js';
 import { getLimitExtend } from '../database/settings.js';
 import { addRefBalance } from '../utils/add-ref-balance.js';
-import { setRefBalance } from '../database/users.js';
-import { getUserSub, setLimitExtended, updateUserSubPlanID } from '../database/user_sub.js';
+import { debitRefBalance, updateRefBalance } from '../database/users.js';
+import { claimLimitExtended, getUserSub, setLimitExtended, updateUserSubPlanID } from '../database/user_sub.js';
 import { platega } from '../services/platega/index.js';
 import { addPayment, completePaymentProcessing, getPayment, lockPaymentForProcessing, revertPaymentProcessing } from '../database/payment.js';
 import { cryptoBot } from '../services/crypto-bot/index.js';
@@ -216,9 +216,27 @@ ${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>$
             return;
         }
 
-        const user = await remnawave.getUserByUserId(subUser.rw_user_id);
+        const claimed = await claimLimitExtended(context.from.id);
+        if (!claimed) {
+            await context.editText('🚫 Максимальный лимит устройств для этой подписки уже достигнут', { reply_markup: keyboard.backToMainMenuKeyboard });
+            return;
+        }
+
+        const debited = await debitRefBalance(context.from.id, price, context.dbuser.ref_balance);
+        if (!debited) {
+            try {
+                await setLimitExtended(context.from.id, false);
+            } catch (error) {
+                console.error('Ошибка отмены блокировки расширения лимита:', error);
+                await context.editText('❌ Баланс изменился, и не удалось сбросить обработку. Обратитесь в поддержку', { reply_markup: keyboard.backToMainMenuKeyboard });
+                return;
+            }
+            await context.editText('🚫 Баланс изменился. Попробуйте оплатить снова', { reply_markup: keyboard.backToMainMenuKeyboard });
+            return;
+        }
 
         try {
+            const user = await remnawave.getUserByUserId(subUser.rw_user_id);
             await remnawave.updateUser({
                 id: user!.response.id,
                 trafficLimitStrategy: 'NO_RESET',
@@ -226,6 +244,22 @@ ${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>$
             });
         } catch (e) {
             console.error('Ошибка при расширении лимита устройств:', e);
+            try {
+                await updateRefBalance(context.from.id, price);
+            } catch (refundError) {
+                console.error('Ошибка возврата реф. баланса после неудачного расширения лимита:', refundError);
+                await context.editText('❌ Ошибка расширения лимита и возврата средств. Обратитесь в поддержку', { reply_markup: keyboard.backToMainMenuKeyboard });
+                return;
+            }
+            try {
+                await setLimitExtended(context.from.id, false);
+            } catch (releaseError) {
+                console.error('Ошибка снятия блокировки расширения лимита после возврата средств:', releaseError);
+                await context.editText('❌ Средства возвращены, но не удалось сбросить обработку. Обратитесь в поддержку', { reply_markup: keyboard.backToMainMenuKeyboard });
+                return;
+            }
+            await context.editText('❌ Ошибка расширения лимита. Средства возвращены', { reply_markup: keyboard.backToMainMenuKeyboard });
+            return;
         }
 
         try {
@@ -234,9 +268,6 @@ ${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>$
                 parse_mode: 'HTML'
             });
         } catch { }
-
-        await setRefBalance(context.from.id, Number(context.dbuser.ref_balance) - price);
-        await setLimitExtended(context.from.id, true);
 
         await context.editText(`✅ Дополнительные устройства добавлены, приятного пользования!`, { parse_mode: 'HTML', reply_markup: keyboard.backToMainMenuKeyboard });
     })

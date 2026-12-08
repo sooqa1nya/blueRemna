@@ -31,6 +31,16 @@ export const setLimitExtended = async (userId: number, limitExtended: boolean) =
     `;
 };
 
+export const claimLimitExtended = async (userId: number): Promise<boolean> => {
+    const result = await sql`
+        UPDATE user_sub
+        SET is_limit_extended = TRUE
+        WHERE id = ${userId} AND is_limit_extended IS NOT TRUE
+        RETURNING id
+    `;
+    return result.length > 0;
+};
+
 export const updateUserSubPlanID = async (userId: number, newPlanId: number) => {
     await sql`
         UPDATE user_sub

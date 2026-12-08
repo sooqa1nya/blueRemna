@@ -101,6 +101,16 @@ export const updateRefBalance = async (id: string | number, balance: number) => 
     `;
 };
 
+export const debitRefBalance = async (id: string | number, amount: number, expectedBalance: string): Promise<boolean> => {
+    const result = await sql`
+        UPDATE users
+        SET ref_balance = ref_balance - ${amount}
+        WHERE id = ${id} AND ref_balance = ${expectedBalance} AND ref_balance >= ${amount}
+        RETURNING id
+    `;
+    return result.length > 0;
+};
+
 export const setUserSale = async (id: string | number, sale: number) => {
     await sql`
         UPDATE users
