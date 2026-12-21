@@ -18,14 +18,14 @@ export const userKeyKeyboard = async (userId: string, subUrl: string, isDeviceLi
         .row()
         .combine(copyLinkKeyboard(subUrl))
         .row()
-        .webApp('👤 Профиль', subUrl, { style: 'primary' })
+        .webApp('Профиль', subUrl, { style: 'primary', icon_custom_emoji_id: '5280778108520146173' })
         // .row()
         // .combine(connectHelpKeyboard)
         .row()
-        .addIf(!isDeviceLimit, InlineKeyboard.text('🔼 Расширить лимит', 'extend_limit'))
-        .text('📱 Мои устройства', 'user_hwid_devices')
+        .addIf(!isDeviceLimit, InlineKeyboard.text('Расширить лимит', 'extend_limit', { icon_custom_emoji_id: '5280618425931050474' }))
+        .text('Мои устройства', 'user_hwid_devices', { icon_custom_emoji_id: '5280596985454309850' })
         .row()
-        .text('🔄 Продлить', allPlansData.pack({ planId: Number(userSub1.sub_plan_id) }))
+        .text('Продлить', allPlansData.pack({ planId: Number(userSub1.sub_plan_id) }), { icon_custom_emoji_id: '5280612808113829539' })
         .row()
         .combine(backToMainMenuKeyboard);
 };
@@ -49,9 +49,9 @@ export const extendCheckPaymentData = new CallbackData('extend_cp')
     .number('paymentId'); // payment id
 export const extendPaymentInvoiceKeyboard = async (paymentId: number, invoiceUrl: string) => {
     return new InlineKeyboard()
-        .url('💳 Оплатить', invoiceUrl, { style: 'primary' })
+        .url('Оплатить', invoiceUrl, { style: 'primary', icon_custom_emoji_id: '5280954842129414223' })
         .row()
-        .text('✅ Проверить оплату', extendCheckPaymentData.pack({ paymentId }), { style: 'success' })
+        .text('Проверить оплату', extendCheckPaymentData.pack({ paymentId }), { style: 'success', icon_custom_emoji_id: '5280869260611073169' })
         .row()
         .combine(backKeyboard('extend_limit'));
 };
@@ -66,8 +66,9 @@ export const userHwidDevicesKeyboard = async (rwUserId: number) => {
 
     devices.forEach((x, index) => {
         keyboard.text(
-            `⏺️ ${x.deviceModel}`,
-            deviceInfoData.pack({ hwid: x.hwid, })
+            `${x.deviceModel}`,
+            deviceInfoData.pack({ hwid: x.hwid, }),
+            { icon_custom_emoji_id: '5280541052095213464' }
         );
         // если устройств в ряду == 2 переносим строку
         if ((index + 1) % 2 === 0) {
@@ -77,7 +78,7 @@ export const userHwidDevicesKeyboard = async (rwUserId: number) => {
 
     keyboard
         .row()
-        .text('◀️ Назад', 'user_sub');
+        .text('Назад', 'user_sub', { icon_custom_emoji_id: '5280996567736691822' });
 
     return keyboard;
 };
@@ -89,7 +90,7 @@ export const userDeviceKeyboard = async (hwid: string,) => {
     return new InlineKeyboard()
         .columns(1)
         .text('Удалить', removeHwidDeviceData.pack({ hwid }), { style: 'danger' })
-        .text('◀️ Назад', 'user_hwid_devices');
+        .text('Назад', 'user_hwid_devices', { icon_custom_emoji_id: '5280996567736691822' });
 };
 
 // Выбор тарифного плана

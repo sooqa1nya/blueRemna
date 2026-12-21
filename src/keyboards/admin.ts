@@ -17,7 +17,7 @@ export const adminMenuKeyboard = async () => {
 };
 
 export const backAdminMenuKeyboard = new InlineKeyboard()
-    .text('◀️ Админ меню', 'a');
+    .combine(backKeyboard('a', 'Админ меню'));
 
 export const checkMailingData = new CallbackData('check_mailing_data')
     .number('id');
@@ -28,10 +28,10 @@ export const startActiveSubMailingData = new CallbackData('start_active_mailing'
 export const broadcastMenuKeyboard = (copyMessageId: number = 0) => {
     return new InlineKeyboard()
         .columns(1)
-        .text('🔄 Изменить пост', 'change_post')
-        .addIf(!!copyMessageId, InlineKeyboard.text('👀 Посмотреть пост', checkMailingData.pack({ id: copyMessageId })))
-        .addIf(!!copyMessageId, InlineKeyboard.text('🟢 Рассылка по всем', startMailingData.pack({ id: copyMessageId })))
-        .addIf(!!copyMessageId, InlineKeyboard.text('🟢 Рассылка по активным', startActiveSubMailingData.pack({ id: copyMessageId })))
+        .text('Изменить пост', 'change_post', { icon_custom_emoji_id: '5283008506511797213' })
+        .addIf(!!copyMessageId, InlineKeyboard.text('Посмотреть пост', checkMailingData.pack({ id: copyMessageId }), { icon_custom_emoji_id: '5280532522290164266' }))
+        .addIf(!!copyMessageId, InlineKeyboard.text('Рассылка по всем', startMailingData.pack({ id: copyMessageId }), { icon_custom_emoji_id: '5282758651084321326' }))
+        .addIf(!!copyMessageId, InlineKeyboard.text('Рассылка по активным', startActiveSubMailingData.pack({ id: copyMessageId }), { icon_custom_emoji_id: '5283161686520410205' }))
         .combine(backAdminMenuKeyboard);
 };
 
@@ -40,14 +40,14 @@ export const cancelMailingKeyboard = new InlineKeyboard()
 
 export const statsKeyboard = new InlineKeyboard()
     .columns(1)
-    .text('👤 Пользователи', 'general_stats')
-    .text('💳 Платежи', 'a_payment_stats')
-    .text('⏺️ По рефке', 'ref_stats')
+    .text('Пользователи', 'general_stats', { icon_custom_emoji_id: '5280778108520146173' })
+    .text('Платежи', 'a_payment_stats', { icon_custom_emoji_id: '5280954842129414223' })
+    .text('По рефке', 'ref_stats', { icon_custom_emoji_id: '5280810535523236773' })
     .combine(backAdminMenuKeyboard);
 
 export const retryRefStatsKeyboard = new InlineKeyboard()
     .columns(1)
-    .text('🔄 Ввести реф. ссылку', 'ref_stats')
+    .text('Ввести реф. ссылку', 'ref_stats', { icon_custom_emoji_id: '5283008506511797213' })
     .combine(backAdminMenuKeyboard);
 
 export const backRefKeyboard = new InlineKeyboard()
@@ -60,7 +60,7 @@ export const backAUserProfileData = new CallbackData('back_a_u_profile')
     .string('i'); // user id
 export const backAUserProfileKeyboard = (userId: string) => {
     return new InlineKeyboard()
-        .text('◀️ Пользователь', backAUserProfileData.pack({ i: userId }));
+        .combine(backKeyboard(backAUserProfileData.pack({ i: userId }), 'Пользователь'));
 };
 
 export const aChangeUserSaleData = new CallbackData('a_change_user_sale')
@@ -125,8 +125,8 @@ export const adminlistVpnClientsKeyboard = async (osId: number) => {
         keyboard.combine(emptyButtonKeyboard('🚫 Список пуст'));
     }
 
-    keyboard.text('➕ Добавить', adminAddClientData.pack({ os: osId }), { style: 'success' });
-    keyboard.text('◀️ Назад', 'admin_clients');
+    keyboard.text('Добавить', adminAddClientData.pack({ os: osId }), { style: 'success', icon_custom_emoji_id: '5280783073502343727' });
+    keyboard.combine(backKeyboard('admin_clients'));
 
     return keyboard;
 };
@@ -156,7 +156,7 @@ export const adminVpnClientProfileKeyboard = async (osId: number, clientId: numb
         .text('Стиль', chooseButtonStyleData.pack({ os: osId, id: clientId }))
         .row()
         .text('Удалить', deleteVpnClientData.pack({ os: osId, id: clientId }), { style: 'danger' }).row()
-        .text('◀️ Назад', adminVpnClientsListData.pack({ id: osId }));
+        .text('Назад', adminVpnClientsListData.pack({ id: osId }), { icon_custom_emoji_id: '5280996567736691822' });
 };
 
 
@@ -171,7 +171,7 @@ export const changeStyleButtonKeyboard = async (osId: number, clientId: number) 
         .text('primary', newButtonStyleData.pack({ os: osId, id: clientId, style: 'primary' }), { style: 'primary' })
         .text('danger', newButtonStyleData.pack({ os: osId, id: clientId, style: 'danger' }), { style: 'danger' })
         .text('default', newButtonStyleData.pack({ os: osId, id: clientId, style: 'default' }))
-        .text('◀️ Назад', adminVpnClientData.pack({ os: osId, id: clientId }));
+        .text('Назад', adminVpnClientData.pack({ os: osId, id: clientId }), { icon_custom_emoji_id: '5280996567736691822' });
 };
 
 export const changeDeviceLimitData = new CallbackData('a_change_device_lim')
@@ -192,15 +192,15 @@ export const aUserSubKeybard = (userId: string, deviceLimit: boolean, subUrl: st
         .text('ACTIVE/DISABLED', switchSubStatus.pack({ userId }), { style: 'danger' })
         .row()
         .combine(copyLinkKeyboard(subUrl))
-        .webApp('👤 Профиль', subUrl, { style: 'primary' })
+        .webApp('Профиль', subUrl, { style: 'primary', icon_custom_emoji_id: '5280778108520146173' })
         .row()
-        .text('📆 Дни', changeSubDurationData.pack({ userId }))
-        .text('📱 Лимит устройств', changeDeviceLimitData.pack({ userId }))
+        .text('Дни', changeSubDurationData.pack({ userId }), { icon_custom_emoji_id: '5283128757006151955' })
+        .text('Лимит устройств', changeDeviceLimitData.pack({ userId }), { icon_custom_emoji_id: '5280596985454309850' })
         .row()
-        .text('📝 Описание', changeDescriptionData.pack({ userId }))
+        .text('Описание', changeDescriptionData.pack({ userId }), { icon_custom_emoji_id: '5280648903018985635' })
         .text((deviceLimit ? '🔴' : '🟢') + ' Доп устройства', switchDeviceLimitData.pack({ userId, l: deviceLimit }))
         .row()
-        .text('◀️ Пользователь', backAUserProfileData.pack({ i: String(userId) }));
+        .text('Пользователь', backAUserProfileData.pack({ i: String(userId) }), { icon_custom_emoji_id: '5280996567736691822' });
 };
 
 export const aChangeDaysData = new CallbackData('a_change_sub_days')
@@ -208,20 +208,20 @@ export const aChangeDaysData = new CallbackData('a_change_sub_days')
     .number('d'); // +-days
 export const aChangeDaysKeyboard = (userId: string) => {
     return new InlineKeyboard()
-        .text('➖ 1', aChangeDaysData.pack({ userId, d: -1 }), { style: 'danger' })
-        .text('➕ 1', aChangeDaysData.pack({ userId, d: 1 }), { style: 'success' })
+        .text('1', aChangeDaysData.pack({ userId, d: -1 }), { style: 'danger', icon_custom_emoji_id: '5283074249576199010' })
+        .text('1', aChangeDaysData.pack({ userId, d: 1 }), { style: 'success', icon_custom_emoji_id: '5280783073502343727' })
         .row()
-        .text('➖ 3', aChangeDaysData.pack({ userId, d: -3 }), { style: 'danger' })
-        .text('➕ 3', aChangeDaysData.pack({ userId, d: 3 }), { style: 'success' })
+        .text('3', aChangeDaysData.pack({ userId, d: -3 }), { style: 'danger', icon_custom_emoji_id: '5283074249576199010' })
+        .text('3', aChangeDaysData.pack({ userId, d: 3 }), { style: 'success', icon_custom_emoji_id: '5280783073502343727' })
         .row()
-        .text('➖ 7', aChangeDaysData.pack({ userId, d: -7 }), { style: 'danger' })
-        .text('➕ 7', aChangeDaysData.pack({ userId, d: 7 }), { style: 'success' })
+        .text('7', aChangeDaysData.pack({ userId, d: -7 }), { style: 'danger', icon_custom_emoji_id: '5283074249576199010' })
+        .text('7', aChangeDaysData.pack({ userId, d: 7 }), { style: 'success', icon_custom_emoji_id: '5280783073502343727' })
         .row()
-        .text('➖ 30', aChangeDaysData.pack({ userId, d: -30 }), { style: 'danger' })
-        .text('➕ 30', aChangeDaysData.pack({ userId, d: 30 }), { style: 'success' })
+        .text('30', aChangeDaysData.pack({ userId, d: -30 }), { style: 'danger', icon_custom_emoji_id: '5283074249576199010' })
+        .text('30', aChangeDaysData.pack({ userId, d: 30 }), { style: 'success', icon_custom_emoji_id: '5280783073502343727' })
         .row()
-        .text('➖ 90', aChangeDaysData.pack({ userId, d: -90 }), { style: 'danger' })
-        .text('➕ 90', aChangeDaysData.pack({ userId, d: 90 }), { style: 'success' })
+        .text('90', aChangeDaysData.pack({ userId, d: -90 }), { style: 'danger', icon_custom_emoji_id: '5283074249576199010' })
+        .text('90', aChangeDaysData.pack({ userId, d: 90 }), { style: 'success', icon_custom_emoji_id: '5280783073502343727' })
         .row()
         .combine(backKeyboard(aUserSubData.pack({ i: userId })));
 };

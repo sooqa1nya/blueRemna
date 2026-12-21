@@ -1,6 +1,6 @@
 import { CallbackData, InlineKeyboard } from 'gramio';
 import { getAllOs } from '../database/operating_systems.js';
-import { emptyButtonKeyboard } from './other.js';
+import { backKeyboard, emptyButtonKeyboard } from './other.js';
 import { backToMainMenuKeyboard, supportKeyboard } from './main.js';
 import { getVpnClientsByOs } from '../database/vpn_clients.js';
 
@@ -53,7 +53,7 @@ export const helpListVpnClientsKeyboard = async (osId: number) => {
     return new InlineKeyboard()
         .columns(1)
         .combine(await listVpnClientsKeyboard(osId))
-        .text('◀️ Назад', 'list_clients')
+        .combine(backKeyboard('list_clients'))
         .combine(backToMainMenuKeyboard);
 };
 
@@ -61,7 +61,7 @@ export const helpListOsKeyboard = async () => {
     return new InlineKeyboard()
         .columns(1)
         .combine(await listOsKeyboard())
-        .text('◀️ Назад', 'help');
+        .combine(backKeyboard('help'));
 };
 
 export const connectHelpKeyboard = new InlineKeyboard()

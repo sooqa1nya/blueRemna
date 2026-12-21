@@ -52,4 +52,4 @@ export const importHappKeyboard = (subUrl: string) => {
 };
 
 export const backKeyboard = (callbackData: string, customName?: string, options?: ButtonOptions) =>
-    new InlineKeyboard().text(customName ?? '◀️ Назад', callbackData, options);
+    new InlineKeyboard().text(customName ?? 'Назад', callbackData, { ...options, icon_custom_emoji_id: '5280996567736691822' });

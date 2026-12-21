@@ -79,9 +79,9 @@ export const checkPaymentData = new CallbackData('check_payment')
     .number('paymentId'); // payment id
 export const paymentInvoiceKeyboard = async (paymentId: number, invoiceUrl: string) => {
     return new InlineKeyboard()
-        .url('💳 Оплатить', invoiceUrl, { style: 'primary' })
+        .url('Оплатить', invoiceUrl, { style: 'primary', icon_custom_emoji_id: '5280954842129414223' })
         .row()
-        .text('✅ Проверить оплату', checkPaymentData.pack({ paymentId: paymentId }), { style: 'success' })
+        .text('Проверить оплату', checkPaymentData.pack({ paymentId: paymentId }), { style: 'success', icon_custom_emoji_id: '5280869260611073169' })
         .row()
         .combine(sendMainMenuKeyboard);
 };
@@ -90,5 +90,5 @@ export const paymentInvoiceKeyboard = async (paymentId: number, invoiceUrl: stri
 export const extendSubKeyboard = async (userId: string | number) => {
     const [userSub] = await getUserSub(userId);
     return new InlineKeyboard()
-        .text('🔄 Продлить', allPlansData.pack({ planId: Number(userSub.sub_plan_id) }));
+        .text('Продлить', allPlansData.pack({ planId: Number(userSub.sub_plan_id) }), { icon_custom_emoji_id: '5280612808113829539' });
 };
