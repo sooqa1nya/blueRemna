@@ -35,9 +35,9 @@ export const copyWebappMenuKeyboard = async (text: string, userId: string | numb
         .combine(backToMainMenuKeyboard);
 };
 
-export const urlKeyboard = (text: string, url: string) => {
+export const urlKeyboard = (text: string, url: string, params?: ButtonOptions) => {
     return new InlineKeyboard()
-        .url(text, url);
+        .url(text, url, params);
 };
 
 export const emptyButtonKeyboard = (text: string) => {

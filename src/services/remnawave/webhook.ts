@@ -8,6 +8,7 @@ import { extendSubKeyboard } from '../../keyboards/sub-payment.js';
 import { getUserSubRwId } from '../../database/user_sub.js';
 import { remnawave } from './index.js';
 import { getPlanById, getPlanByTag } from '../../database/sub_plans.js';
+import { code, customEmoji, format, italic } from 'gramio';
 
 
 type RemnawaveWebhookUserEventsDto = components['schemas']['RemnawaveWebhookUserEventsDto'];
@@ -33,8 +34,7 @@ const handleUserLimited = async (body: RemnawaveWebhookUserEventsDto) => {
     const [sub] = await getUserSubRwId(body.data.id);
     await bot.api.sendMessage({
         chat_id: body.data.telegramId,
-        text: `⚠️ Достигнут лимит трафика у тарифа "Белые списки", сервера входящие в тариф отключены. Вы можете купить дополнительный пакет трафика в меню подписки или дождаться ежемесячного сброса.`,
-        parse_mode: 'HTML'
+        text: format`${customEmoji('⚠️', '5283024492380073731')} Достигнут лимит трафика у тарифа "Белые списки", сервера входящие в тариф отключены. Вы можете купить дополнительный пакет трафика в меню подписки или дождаться ежемесячного сброса.`
     });
 };
 
@@ -60,8 +60,7 @@ const handleUserTrafficReset = async (body: RemnawaveWebhookUserEventsDto) => {
 
     await bot.api.sendMessage({
         chat_id: body.data.telegramId,
-        text: `✅ У вашей подписки был сброшен месячный лимит трафика.`,
-        parse_mode: 'HTML'
+        text: format`${customEmoji('✅', '5282937545062136804')} У вашей подписки был сброшен месячный лимит трафика.`
     });
 };
 
@@ -71,8 +70,7 @@ const handleUserExpired = async (body: RemnawaveWebhookUserEventsDto) => {
     const [sub] = await getUserSubRwId(body.data.id);
     await bot.api.sendMessage({
         chat_id: body.data.telegramId,
-        text: `🛑 Доступ ограничен!\n\nСрок вашей подписки <code>${body.data.username}</code> истек. Продлите её сейчас, чтобы оставаться в безопасности и сохранить анонимность. 🔐⚡️`,
-        parse_mode: 'HTML',
+        text: format`${customEmoji('🛑', '5282766682673162903')} Доступ ограничен!\n\nСрок вашей подписки истек. Продлите её сейчас, чтобы не потерять доступ к заблокированным ресурсам.`,
         reply_markup: await extendSubKeyboard(sub.id)
     });
 };
@@ -84,15 +82,13 @@ const handleUserExpiration = async (body: RemnawaveWebhookUserEventsDto) => {
     if (body.meta?.expiration == -24) {
         await bot.api.sendMessage({
             chat_id: body.data.telegramId,
-            text: `⏳ Внимание!\n\nВаша подписка <code>${body.data.username}</code> истекает через 1 день. Продлите её заранее, чтобы не потерять защиту и сохранить анонимность. 🔐⚡️`,
-            parse_mode: 'HTML',
+            text: format`${customEmoji('📆', '5283128757006151955')} Внимание!\n\nВаша подписка истекает через 1 день. Продлите её заранее, чтобы не потерять доступ к заблокированным ресурсам.`,
             reply_markup: await extendSubKeyboard(sub.id)
         });
     } else if (body.meta?.expiration == -72) {
         await bot.api.sendMessage({
             chat_id: body.data.telegramId,
-            text: `⏳ Внимание!\n\nВаша подписка <code>${body.data.username}</code> истекает через 3 дня. Продлите её заранее, чтобы не потерять защиту и сохранить анонимность. 🔐⚡️`,
-            parse_mode: 'HTML',
+            text: format`${customEmoji('📆', '5283128757006151955')} Внимание!\n\nВаша подписка истекает через 3 дня. Продлите её заранее, чтобы не потерять доступ к заблокированным ресурсам.`,
             reply_markup: await extendSubKeyboard(sub.id)
         });
     }
@@ -121,41 +117,54 @@ const handleUserNotConnected = async (body: RemnawaveWebhookUserEventsDto) => {
 const handleTorrentBlocker = async (body: RemnawaveWebhookTorrentBlockerEventsDto) => {
     await bot.api.sendMessage({
         chat_id: body.data.user.telegramId!,
-        text: `⚠️ Обнаружен торрент-трафик!\n\n<i>Ваша подписка временно приостановлена из-за использования торрент-клиента\nПожалуйста, отключайте VPN во время загрузки торрентов</i>\n\nДлительность: <code>${body.data.report.actionReport.blockDuration / 60} мин</code>\nIP: <code>${body.data.report.actionReport.ip}</code>`,
-        parse_mode: 'HTML'
+        text: format`${customEmoji('⚠️', '5283024492380073731')} Обнаружен торрент-трафик!
+
+${italic`Ваша подписка временно приостановлена из-за использования торрент-клиента
+Пожалуйста, отключайте VPN во время загрузки торрентов`}
+
+Длительность: ${code`${body.data.report.actionReport.blockDuration / 60} мин`}
+IP: ${code`${body.data.report.actionReport.ip}`}`,
     });
 };
 
 const handleCrmBilling = async (body: RemnawaveWebhookCrmEventsDto) => {
     await bot.api.sendMessage({
         chat_id: process.env.LOG_SYSTEM_CHAT_ID!,
-        text: `⏳ Срок действия ноды истекает\n\nПровайдер: <code>${body.data.providerName}</code>\nНода: <code>${body.data.nodeName}</code>`,
-        parse_mode: 'HTML',
-        reply_markup: urlKeyboard('💳 Оплатить', body.data.loginUrl)
+        text: format`${customEmoji('⏳', '5282797662272269017')} Срок действия ноды истекает
+
+Провайдер: ${code`${body.data.providerName}`}
+Нода: ${code`${body.data.nodeName}`}`,
+        reply_markup: urlKeyboard('Оплатить', body.data.loginUrl, { icon_custom_emoji_id: '5280954842129414223' })
     });
 };
 
 const handleNodeConnectionLost = async (body: RemnawaveWebhookNodeEventsDto) => {
     await bot.api.sendMessage({
         chat_id: process.env.LOG_SYSTEM_CHAT_ID!,
-        text: `📶 Соединение потеряно\n\nПровайдер: <code>${body.data.provider?.name}</code>\nНода: <code>${body.data.countryCode} ${body.data.name}</code>${body.data.lastStatusMessage ? `\nПоследний статус: <code>${body.data.lastStatusMessage}</code>` : ''}`,
-        parse_mode: 'HTML'
+        text: format`${customEmoji('📶', '5282928469796236460')} Соединение потеряно
+
+Провайдер: ${code`${body.data.provider?.name}`}
+Нода: ${code`${body.data.countryCode} ${body.data.name}`}${body.data.lastStatusMessage ? format`\nПоследний статус: ${code`${body.data.lastStatusMessage}`}` : ''}`
     });
 };
 
 const handleNodeConnectionRestored = async (body: RemnawaveWebhookNodeEventsDto) => {
     await bot.api.sendMessage({
         chat_id: process.env.LOG_SYSTEM_CHAT_ID!,
-        text: `✅ Соединение восстановлено\n\nПровайдер: <code>${body.data.provider?.name}</code>\nНода: <code>${body.data.countryCode} ${body.data.name}</code>${body.data.lastStatusMessage ? `\nПоследний статус: <code>${body.data.lastStatusMessage}</code>` : ''}`,
-        parse_mode: 'HTML'
+        text: format`${customEmoji('✅', '5282937545062136804')} Соединение восстановлено
+
+Провайдер: ${code`${body.data.provider?.name}`}
+Нода: ${code`${body.data.countryCode} ${body.data.name}`}${body.data.lastStatusMessage ? format`\nПоследний статус: ${code`${body.data.lastStatusMessage}`}` : ''}`
     });
 };
 
 const handleNodeDisabled = async (body: RemnawaveWebhookNodeEventsDto) => {
     await bot.api.sendMessage({
         chat_id: process.env.LOG_SYSTEM_CHAT_ID!,
-        text: `🚫 Нода отключена\n\nПровайдер: <code>${body.data.provider?.name}</code>\nНода: <code>${body.data.countryCode} ${body.data.name}</code>${body.data.lastStatusMessage ? `\nПоследний статус: <code>${body.data.lastStatusMessage}</code>` : ''}`,
-        parse_mode: 'HTML'
+        text: format`${customEmoji('🚫', '5282826752085763607')} Нода отключена
+
+Провайдер: ${code`${body.data.provider?.name}`}
+Нода: ${code`${body.data.countryCode} ${body.data.name}`}${body.data.lastStatusMessage ? format`\nПоследний статус: ${code`${body.data.lastStatusMessage}`}` : ''}`
     });
 };
 
