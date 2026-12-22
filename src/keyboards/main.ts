@@ -4,7 +4,7 @@ import { allPlansData } from './sub-payment.js';
 
 
 export const policyKeyboard = new InlineKeyboard()
-    .text('✅ Ознакомлен', 'accept_policy', { style: 'success' });
+    .text('Ознакомлен', 'accept_policy', { style: 'success', icon_custom_emoji_id: '5282937545062136804' });
 
 export const mainMenuKeyboard = async (free_trial: boolean, userId: number) => {
     const [userSub] = await getUserSub(userId);

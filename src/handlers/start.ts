@@ -1,4 +1,4 @@
-import { Composer } from 'gramio';
+import { Composer, customEmoji, format, link } from 'gramio';
 import { acceptPolicy, findUser, upsertUser } from '../database/users.js';
 import { mainMenuKeyboard, policyKeyboard } from '../keyboards/main.js';
 import { mainMenuText } from '../utils/text/main-menu-text.js';
@@ -46,16 +46,15 @@ ${context.args ? `- Payload: <code>${context.args}</code>` : ''}
 
         const user = await upsertUser(context.from.id, context.from.username ?? null, context.from.firstName, context.args);
         if (!user?.agreed_policy) {
-            const text = `
+            const text = format`
 ❗️ Привет, перед использованием бота необходимо ознакомиться и согласиться с информацией:
 
-[📜 Пользовательское соглашение (кликабельно)](${process.env.USER_AGREEMENT_URL!})
-[🔒 Политика конфиденциальности (кликабельно)](${process.env.PRIVACY_POLICY_URL!})
-        `;
+${customEmoji('📝', '5280648903018985635')} ${link('Пользовательское соглашение (кликабельно)', process.env.USER_AGREEMENT_URL!)}
+${customEmoji('🔒', '5282799161215856787')} ${link('Политика конфиденциальности (кликабельно)', process.env.PRIVACY_POLICY_URL!)}
+            `;
             await context.send(text, {
                 reply_markup: policyKeyboard,
-                link_preview_options: { is_disabled: true },
-                parse_mode: 'Markdown'
+                link_preview_options: { is_disabled: true }
             });
         } else {
             await context.send(await mainMenuText(context.dbuser!), {
