@@ -1,6 +1,8 @@
 import { components } from '../../services/remnawave/types.js';
 
 
+import { escapeHtml } from '../escape-html.js';
+
 export const aSubProfileText = (rwUser: components['schemas']['UserResponseDto']) => {
     const sub = rwUser.response;
 
@@ -9,7 +11,7 @@ export const aSubProfileText = (rwUser: components['schemas']['UserResponseDto']
     const onlineDate = sub.userTraffic.onlineAt ? new Date(sub.userTraffic.onlineAt) : null;
 
     return `
-Имя: <code>${sub.username}</code> <code>[${sub.id}]</code>
+Имя: <code>${escapeHtml(sub.username)}</code> <code>[${sub.id}]</code>
 Телеграм: <code>${sub.telegramId || 'Нет'}</code>
 
 Статус: <code>${sub.status}</code>
@@ -20,6 +22,6 @@ export const aSubProfileText = (rwUser: components['schemas']['UserResponseDto']
 Использовано: <code>${(sub.userTraffic.lifetimeUsedTrafficBytes / Math.pow(1024, 3)).toFixed(2)} GB</code>
 Последнее подключение: <code>${onlineDate ? onlineDate.toLocaleDateString('ru-RU') + ' ' + onlineDate.toLocaleTimeString('ru-RU') : 'Нет'}</code>
 
-${sub.description ? `Описание: <code>${sub.description}</code>` : ''}
+${sub.description ? `Описание: <code>${escapeHtml(sub.description)}</code>` : ''}
         `;
 };

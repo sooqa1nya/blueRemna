@@ -1,12 +1,14 @@
 import { Composer } from 'gramio';
 import * as keyboard from '../keyboards/index.js';
 import { calcSale, finalPrice } from '../utils/final-price.js';
-import { addRefBalance } from '../utils/add-ref-balance.js';
+import { fulfillPayment } from '../utils/fulfill-payment.js';
+import { isPaymentPaid } from '../utils/is-payment-paid.js';
+import { isPlanMismatch, PLAN_MISMATCH_TEXT } from '../utils/plan-mismatch.js';
 import { debitRefBalance, updateRefBalance } from '../database/users.js';
 import { getPlanById } from '../database/sub_plans.js';
 import { platega } from '../services/platega/index.js';
 import { getPriceById } from '../database/sub_prices.js';
-import { addPayment, completePaymentProcessing, getPayment, lockPaymentForProcessing, revertPaymentProcessing } from '../database/payment.js';
+import { addPayment, getPayment } from '../database/payment.js';
 import { cryptoBot } from '../services/crypto-bot/index.js';
 import { userSubUpdate } from '../utils/userSubUpdate.js';
 import { getUserSub } from '../database/user_sub.js';
@@ -55,7 +57,7 @@ ${hosts ? `Доступ к серверам:
     // Способы оплаты
     .callbackQuery(keyboard.pricesData, async context => {
         await context.editText('💳 Выберите способ оплаты', {
-            reply_markup: await keyboard.paymentServiceKeyboard(context.queryData.priceId, context.dbuser!.ref_balance)
+            reply_markup: await keyboard.paymentServiceKeyboard(context.queryData.priceId, context.dbuser!.ref_balance, context.dbuser!.sale)
         });
     })
 
@@ -63,6 +65,10 @@ ${hosts ? `Доступ к серверам:
     .callbackQuery(keyboard.sbpPlategaData, async context => {
         try {
             const [price] = await getPriceById(context.queryData.priceId);
+            if (await isPlanMismatch(context.from.id, price.plan_id)) {
+                await context.answerCallbackQuery(PLAN_MISMATCH_TEXT);
+                return;
+            }
             const fPrice = Number(await finalPrice(price.amount, context.dbuser!.sale));
 
             const transaction = await platega.createTransaction({
@@ -112,6 +118,10 @@ ${hosts ? `Доступ к серверам:
     .callbackQuery(keyboard.cryptoBotData, async context => {
         try {
             const [price] = await getPriceById(context.queryData.priceId);
+            if (await isPlanMismatch(context.from.id, price.plan_id)) {
+                await context.answerCallbackQuery(PLAN_MISMATCH_TEXT);
+                return;
+            }
             const fPrice = Number(await finalPrice(price.amount, context.dbuser!.sale));
 
             const invoice = await cryptoBot.createInvoice({
@@ -157,6 +167,9 @@ ${hosts ? `Доступ к серверам:
     // Telegram Stars
     .callbackQuery(keyboard.starsData, async context => {
         const [price] = await getPriceById(context.queryData.priceId);
+        if (await isPlanMismatch(context.from.id, price.plan_id)) {
+            return context.answerCallbackQuery(PLAN_MISMATCH_TEXT);
+        }
 
         await context.sendInvoice({
             title: `Покупка подписки на ${price.months} мес.`,
@@ -176,6 +189,9 @@ ${hosts ? `Доступ к серверам:
     // Реф. баланс бота
     .callbackQuery(keyboard.paymentRefBalanceData, async context => {
         const [price] = await getPriceById(context.queryData.priceId);
+        if (await isPlanMismatch(context.from.id, price.plan_id)) {
+            return context.answerCallbackQuery(PLAN_MISMATCH_TEXT);
+        }
         const fPrice = Number(await finalPrice(String(price.amount), context.dbuser!.sale));
 
         if (!context.dbuser) {
@@ -195,7 +211,7 @@ ${hosts ? `Доступ к серверам:
         } catch { }
 
         try {
-            await userSubUpdate(context.from.id, undefined, Number(price.days));
+            await userSubUpdate(context.from.id, { days: Number(price.days), planId: Number(price.plan_id) });
         } catch (e) {
             console.error('Ошибка sub-payment => userSubUpdate', e);
             try {
@@ -228,42 +244,25 @@ ${hosts ? `Доступ к серверам:
     // Проверка оплаты
     .callbackQuery(keyboard.checkPaymentData, async context => {
         const [payment] = await getPayment(context.queryData.paymentId);
-
-        const isLocked = await lockPaymentForProcessing(payment.id);
-        if (!isLocked) {
-            await context.answerCallbackQuery('❌ Счет уже обрабатывается');
-            return;
+        if (!payment || Number(payment.user_id) !== context.from.id || payment.months === 0) {
+            return context.answerCallbackQuery('❌ Счет не найден');
+        }
+        if (payment.status !== 'pending') {
+            return context.answerCallbackQuery('❌ Счет уже обрабатывается');
         }
 
         try {
-            if (payment.service === 'Platega') {
-                const transaction = await platega.getTransactionStatus(payment.payment_id);
-
-                if (transaction.status != 'CONFIRMED') {
-                    await revertPaymentProcessing(payment.id);
-                    await context.answerCallbackQuery('❌ Счет не оплачен');
-                    return;
-                }
-            } else if (payment.service === 'CryptoBot') {
-                const invoices = await cryptoBot.getInvoices({ invoice_ids: payment.payment_id });
-                const invoice = invoices.result.items[0];
-
-                if (invoice.status != 'paid') {
-                    await revertPaymentProcessing(payment.id);
-                    await context.answerCallbackQuery('❌ Счет не оплачен');
-                    return;
-                }
-            } else {
-                await revertPaymentProcessing(payment.id);
-                console.error(`[Проверка оплаты] payment.service НЕ НАЙДЕН. id: ${payment.id} | service: ${payment.service}`);
-                return;
+            if (!await isPaymentPaid(payment)) {
+                return context.answerCallbackQuery('❌ Счет не оплачен');
+            }
+            if (!await fulfillPayment(payment)) {
+                return context.answerCallbackQuery('❌ Счет уже обрабатывается');
             }
         } catch (error) {
-            console.error('[Проверка оплаты]', error);
-            return;
+            console.error('[Проверка оплаты]', payment.id, error);
+            return context.answerCallbackQuery('❌ Не получилось, попробуйте ещё раз или обратитесь в поддержку');
         }
 
-        await completePaymentProcessing(payment.id);
         await context.answerCallbackQuery('✅ Оплата прошла!');
 
         try {
@@ -272,21 +271,6 @@ ${hosts ? `Доступ к серверам:
                 parse_mode: 'HTML'
             });
         } catch { }
-
-        // Бонуска
-        try {
-            await addRefBalance(context.dbuser?.payload, Number(payment.amount));
-        } catch (e) {
-            console.error('Ошибка выдачи рефки (sub-payment):', e);
-        }
-
-        // Выдача сабки
-        try {
-            await userSubUpdate(context.from.id, context.queryData.paymentId);
-        } catch (e) {
-            console.error('Ошибка sub-payment => userSubUpdate', e);
-            await context.answerCallbackQuery('❌ Ошибка выдачи подписки');
-        }
 
         const text = `
 ✅ Подписка активирована

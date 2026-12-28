@@ -2,11 +2,13 @@ import { Composer } from 'gramio';
 import * as keyboard from '../keyboards/index.js';
 import { remnawave } from '../services/remnawave/index.js';
 import { getLimitExtend } from '../database/settings.js';
-import { addRefBalance } from '../utils/add-ref-balance.js';
+import { extendDeviceLimit } from '../utils/extend-device-limit.js';
+import { fulfillPayment } from '../utils/fulfill-payment.js';
+import { isPaymentPaid } from '../utils/is-payment-paid.js';
 import { debitRefBalance, updateRefBalance } from '../database/users.js';
 import { claimLimitExtended, getUserSub, setLimitExtended, updateUserSubPlanID } from '../database/user_sub.js';
 import { platega } from '../services/platega/index.js';
-import { addPayment, completePaymentProcessing, getPayment, lockPaymentForProcessing, revertPaymentProcessing } from '../database/payment.js';
+import { addPayment, getPayment } from '../database/payment.js';
 import { cryptoBot } from '../services/crypto-bot/index.js';
 import { getPlanById, getPlanByTag, getSubPlans } from '../database/sub_plans.js';
 import { recalculateSubscription } from '../utils/recalculateSubscription.js';
@@ -72,6 +74,11 @@ ${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>$
 
     // Создание счета СБП платега
     .callbackQuery('sbp_extend_payment', async context => {
+        const [sub] = await getUserSub(context.from.id);
+        if (!sub || sub.is_limit_extended) {
+            return await context.answerCallbackQuery('🚫 Расширить лимит для этой подписки нельзя');
+        }
+
         const limit = await getLimitExtend();
         const price = (Number(limit.price));
 
@@ -126,6 +133,11 @@ ${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>$
 
     // Создание счета CryptoBot
     .callbackQuery('cb_extend_payment', async context => {
+        const [sub] = await getUserSub(context.from.id);
+        if (!sub || sub.is_limit_extended) {
+            return await context.answerCallbackQuery('🚫 Расширить лимит для этой подписки нельзя');
+        }
+
         const limit = await getLimitExtend();
         const price = (Number(limit.price));
 
@@ -177,6 +189,11 @@ ${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>$
 
     // Чек на оплату Telegram Stars
     .callbackQuery('stars_extend_payment', async context => {
+        const [sub] = await getUserSub(context.from.id);
+        if (!sub || sub.is_limit_extended) {
+            return await context.answerCallbackQuery('🚫 Расширить лимит для этой подписки нельзя');
+        }
+
         const limit = await getLimitExtend();
         const price = Number(limit.price) / Number(process.env.STARS_COEFFICIENT);
 
@@ -203,7 +220,7 @@ ${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>$
         }
 
         const [subUser] = await getUserSub(context.from.id);
-        if (subUser.is_limit_extended) {
+        if (!subUser || subUser.is_limit_extended) {
             await context.editText('🚫 Максимальный лимит устройств для этой подписки уже достигнут', { reply_markup: keyboard.backToMainMenuKeyboard });
             return;
         }
@@ -236,12 +253,7 @@ ${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>$
         }
 
         try {
-            const user = await remnawave.getUserByUserId(subUser.rw_user_id);
-            await remnawave.updateUser({
-                id: user!.response.id,
-                trafficLimitStrategy: 'NO_RESET',
-                hwidDeviceLimit: Number(user!.response.hwidDeviceLimit!) + Number(limit.devices)
-            });
+            await extendDeviceLimit(context.from.id);
         } catch (e) {
             console.error('Ошибка при расширении лимита устройств:', e);
             try {
@@ -275,72 +287,33 @@ ${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>$
     // Проверка оплаты СБП Platega и CryptoBot 
     .callbackQuery(keyboard.extendCheckPaymentData, async context => {
         const [payment] = await getPayment(context.queryData.paymentId);
-
-        const isLocked = await lockPaymentForProcessing(payment.id);
-        if (!isLocked) {
-            await context.answerCallbackQuery('❌ Счет уже обрабатывается');
-            return;
+        if (!payment || Number(payment.user_id) !== context.from.id || payment.months !== 0) {
+            return context.answerCallbackQuery('❌ Счет не найден');
         }
+        if (payment.status !== 'pending') {
+            return context.answerCallbackQuery('❌ Счет уже обрабатывается');
+        }
+
         try {
-            if (payment.service === 'Platega') {
-                const transaction = await platega.getTransactionStatus(payment.payment_id);
-
-                if (transaction.status != 'CONFIRMED') {
-                    await revertPaymentProcessing(payment.id);
-                    await context.answerCallbackQuery('❌ Счет не оплачен');
-                    return;
-                }
-            } else if (payment.service === 'CryptoBot') {
-                const invoices = await cryptoBot.getInvoices({ invoice_ids: payment.payment_id });
-                const invoice = invoices.result.items[0];
-
-                if (invoice.status != 'paid') {
-                    await revertPaymentProcessing(payment.id);
-                    await context.answerCallbackQuery('❌ Счет не оплачен');
-                    return;
-                }
-            } else {
-                await revertPaymentProcessing(payment.id);
-                console.error(`[Проверка оплаты] payment.service НЕ НАЙДЕН. id: ${payment.id} | service: ${payment.service}`);
-                return;
+            if (!await isPaymentPaid(payment)) {
+                return context.answerCallbackQuery('❌ Счет не оплачен');
+            }
+            if (!await fulfillPayment(payment)) {
+                return context.answerCallbackQuery('❌ Счет уже обрабатывается');
             }
         } catch (error) {
-            console.error('[Проверка оплаты]', error);
-            return;
+            console.error('[Проверка оплаты]', payment.id, error);
+            return context.answerCallbackQuery('❌ Не получилось, попробуйте ещё раз или обратитесь в поддержку');
         }
 
-        await completePaymentProcessing(payment.id);
         await context.answerCallbackQuery('✅ Оплата прошла!');
 
-        const [userSub] = await getUserSub(context.from.id);
-        const user = await remnawave.getUserByUserId(userSub.rw_user_id);
-        const limit = await getLimitExtend();
-
-        // Бонуска
         try {
-            await addRefBalance(context.dbuser?.payload, Number(limit.price));
-        } catch (e) {
-            console.error('Ошибка выдачи рефки (active-keys):', e);
-        }
-
-        try {
-            await remnawave.updateUser({
-                id: user!.response.id,
-                trafficLimitStrategy: 'NO_RESET',
-                hwidDeviceLimit: Number(user!.response.hwidDeviceLimit!) + Number(limit.devices)
-            });
-        } catch (e) {
-            console.error('Ошибка при расширении лимита устройств:', e);
-        }
-
-        try {
-            await context.send(`💳 Покупка доп устройств\n\n- Пользователь: <code>${context.from.id}</code>\n- Сервис: <code>${payment.service}</code>\n- Цена: <code>${limit.price}₽</code>`, {
+            await context.send(`💳 Покупка доп устройств\n\n- Пользователь: <code>${context.from.id}</code>\n- Сервис: <code>${payment.service}</code>\n- Цена: <code>${payment.amount}₽</code>`, {
                 chat_id: process.env.LOG_CHAT_ID!,
                 parse_mode: 'HTML'
             });
         } catch { }
-
-        await setLimitExtended(context.from.id, true);
 
         await context.editText(`✅ Дополнительные устройства добавлены, приятного пользования!`, { parse_mode: 'HTML', reply_markup: keyboard.backToMainMenuKeyboard });
     })
@@ -415,6 +388,10 @@ ${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>$
 
     // Смена тарифного плана
     .callbackQuery('change_plan', async context => {
+        const [userSub] = await getUserSub(context.from.id);
+        if (!userSub) {
+            return await context.answerCallbackQuery('❌ Сначала оформите подписку или возьмите пробный период');
+        }
         await context.answerCallbackQuery();
 
         await context.editText('📋 Выберите тарифный план', {
@@ -464,6 +441,9 @@ ${hosts ? `Доступ к серверам:
     // Смена тарифного плана
     .callbackQuery(keyboard.applyChangePlanData, async context => {
         const [userSub] = await getUserSub(context.from.id);
+        if (!userSub) {
+            return await context.answerCallbackQuery('❌ Сначала оформите подписку');
+        }
         const rwUser = await remnawave.getUserByUserId(userSub.rw_user_id);
 
         const [fromPrice] = await getMonthPrice(Number(userSub.sub_plan_id));
@@ -495,7 +475,7 @@ ${hosts ? `Доступ к серверам:
         const limitStrategy = internalSquads.length > 1 ? 'MONTH' : 'NO_RESET';
         const limitBytes = internalSquads.length > 1 ? 50 * 1073741824 : 0;
 
-        await remnawave.updateUser({
+        const updated = await remnawave.updateUser({
             id: userSub.rw_user_id,
             trafficLimitStrategy: limitStrategy,
             trafficLimitBytes: limitBytes,
@@ -504,6 +484,10 @@ ${hosts ? `Доступ к серверам:
                 expireAt: recalc.newExpireDate.toISOString(),
             })
         });
+
+        if (!updated) {
+            return context.answerCallbackQuery('❌ Ошибка смены тарифа. Попробуйте позже.');
+        }
 
         await updateUserSubPlanID(context.from.id, context.queryData.planId);
 

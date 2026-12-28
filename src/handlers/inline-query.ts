@@ -1,3 +1,5 @@
+import { isUnreachable } from '../utils/is-unreachable.js';
+import { escapeHtml } from '../utils/escape-html.js';
 import { Composer, InlineKeyboard, InlineQueryResult, InputMessageContent, MediaInput } from 'gramio';
 import { findUser, getUsersPayload, setActive } from '../database/users.js';
 import { bot } from '../bot.js';
@@ -8,7 +10,7 @@ import { getPaymentPayload } from '../database/payment.js';
 export const inlineQuery = new Composer({ name: 'inlineQuery' })
     .inlineQuery(/ref (.*)/, async context => {
         const user = await findUser(context.from.id);
-        if (!user.is_admin) {
+        if (!user?.is_admin) {
             return;
         }
 
@@ -79,8 +81,8 @@ export const inlineQuery = new Composer({ name: 'inlineQuery' })
                             action: 'typing'
                         });
                         liveUsers++;
-                    } catch {
-                        await setActive(user.id, false);
+                    } catch (error) {
+                        if (isUnreachable(error)) await setActive(user.id, false);
                         deathUsers++;
                     }
 
@@ -103,7 +105,7 @@ export const inlineQuery = new Composer({ name: 'inlineQuery' })
                 }
 
                 const text = `
-🔗 Реферальная ссылка: <code>${ref}</code>
+🔗 Реферальная ссылка: <code>${escapeHtml(ref)}</code>
 
 👤 Всего: <code>${usersCount}</code>
   └ Активных: <code>${agreedPolicy} (${(agreedPolicy * 100 / usersCount).toFixed(2)}%)</code>

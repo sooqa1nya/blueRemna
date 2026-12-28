@@ -4,6 +4,8 @@ import { getUserSub } from '../../database/user_sub.js';
 import { findPayloadCount, findUser } from '../../database/users.js';
 import { remnawave } from '../../services/remnawave/index.js';
 
+import { escapeHtml } from '../escape-html.js';
+
 export const aUserProfileText = async (userId: string | number) => {
     const user = await findUser(userId);
     const regDate = new Date(user.register);
@@ -37,7 +39,7 @@ export const aUserProfileText = async (userId: string | number) => {
 
 ${user.is_active ? '🟢' : '🔴'} <code>${userId}</code>
 Username: ${user.username ? `@${user.username}` : '<code>N/A</code>'}
-Имя: ${user.first_name ? `<code>${user.first_name}</code>` : '<code>N/A</code>'}
+Имя: ${user.first_name ? `<code>${escapeHtml(user.first_name)}</code>` : '<code>N/A</code>'}
 
 Админ: ${user.is_admin ? '✅' : '❌'}
 
@@ -49,10 +51,10 @@ Username: ${user.username ? `@${user.username}` : '<code>N/A</code>'}
 ${subInfoText}
 
 Скидка: <code>${user.sale}%</code>
-Транзакции: <code>${paymentSum}₽ (${payments.length})</code>
+Транзакции: <code>${paymentSum.toFixed(2)}₽ (${payments.length})</code>
 
 Рефералы: <code>${referals.count}</code>
 Реф. баланс: <code>${user.ref_balance}₽</code>
 Реф. процент: <code>${user.ref_proc}%</code>
-${user.payload ? `\npayload: <code>${user.payload}</code>\n` : ''}`;
+${user.payload ? `\npayload: <code>${escapeHtml(user.payload)}</code>\n` : ''}`;
 };

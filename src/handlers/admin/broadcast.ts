@@ -2,6 +2,7 @@ import { Composer, InlineKeyboard } from 'gramio';
 import { sceneInit } from '../../plugins/scenes.js';
 import { broadcastScene } from '../../scenes/admin/broadcast.js';
 import { getActiveUsers, setActive } from '../../database/users.js';
+import { isUnreachable } from '../../utils/is-unreachable.js';
 import { withRetries } from 'gramio/utils';
 import { bot } from '../../bot.js';
 import { scheduler } from 'node:timers/promises';
@@ -63,19 +64,20 @@ export const broadcastAdmin = new Composer({ name: 'admin-broadcast' })
                 return;
             }
 
-            await withRetries(async () => {
-                try {
-                    await bot.api.copyMessage({
-                        chat_id: user.id,
-                        from_chat_id: context.from.id,
-                        message_id: context.queryData.id
-                    });
-                    success += 1;
-                } catch {
-                    failed += 1;
-                    await setActive(user.id, false);
+            try {
+                // withRetries сам дожидается retry_after при 429
+                await withRetries(() => bot.api.copyMessage({
+                    chat_id: user.id,
+                    from_chat_id: context.from.id,
+                    message_id: context.queryData.id
+                }));
+                success += 1;
+            } catch (error) {
+                failed += 1;
+                if (isUnreachable(error)) {
+                    try { await setActive(user.id, false); } catch { }
                 }
-            });
+            }
 
             const lastMailing: boolean = (success + failed) == users.length;
 
@@ -130,12 +132,19 @@ ${!lastMailing ? '🔄 Рассылка' : '✅ Рассылка заверше�
 
         // Собираем всех пользователей с активной подпиской
         let users = [];
-        for (let i = 0; i <= rwUsers.response.total; i) {
+        let errors = 0;
+        for (let i = 0; i < rwUsers.response.total;) {
             const tempUsers = await remnawave.getUsers({ size: 50, start: i });
             if (!tempUsers) {
+                if (++errors >= 3) {
+                    mailingControllers.delete(context.from.id);
+                    return await context.editText('❌ Не удалось получить пользователей из RemnaWave', { reply_markup: backAdminMenuKeyboard });
+                }
+                await scheduler.wait(2000);
                 continue;
             }
 
+            errors = 0;
             users.push(...tempUsers.response.users.filter((x) => (x.status === 'ACTIVE' || x.status === 'LIMITED') && x.telegramId));
             i += 50;
         }
@@ -154,19 +163,20 @@ ${!lastMailing ? '🔄 Рассылка' : '✅ Рассылка заверше�
                 return;
             }
 
-            await withRetries(async () => {
-                try {
-                    await bot.api.copyMessage({
-                        chat_id: user.telegramId!,
-                        from_chat_id: context.from.id,
-                        message_id: context.queryData.id
-                    });
-                    success += 1;
-                } catch {
-                    failed += 1;
-                    try { await setActive(user.id, false); } catch { }
+            try {
+                // withRetries сам дожидается retry_after при 429
+                await withRetries(() => bot.api.copyMessage({
+                    chat_id: user.telegramId!,
+                    from_chat_id: context.from.id,
+                    message_id: context.queryData.id
+                }));
+                success += 1;
+            } catch (error) {
+                failed += 1;
+                if (isUnreachable(error)) {
+                    try { await setActive(user.telegramId!, false); } catch { }
                 }
-            });
+            }
 
             const lastMailing: boolean = (success + failed) == users.length;
 

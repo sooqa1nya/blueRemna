@@ -1,6 +1,6 @@
 import { Composer } from 'gramio';
 import { getFreeTrial } from '../database/settings.js';
-import { useFreeTrial } from '../database/users.js';
+import { resetFreeTrial, useFreeTrial } from '../database/users.js';
 import { copyWebappMenuKeyboard } from '../keyboards/other.js';
 import { freeTrialInfoKeyboard } from '../keyboards/free-trial.js';
 import { backToMainMenuKeyboard } from '../keyboards/main.js';
@@ -42,13 +42,13 @@ export const freeTrial = new Composer({ name: 'freeTrial' })
 
         // Выдача сабки
         try {
-            await userSubUpdate(context.from.id);
+            await userSubUpdate(context.from.id, { days: await getFreeTrial() });
         } catch (e) {
-            console.error('Ошибка sub-payment => userSubUpdate', e);
-            await context.answerCallbackQuery('❌ Ошибка выдачи подписки');
+            console.error('Ошибка free-trial => userSubUpdate', e);
+            await resetFreeTrial(context.from.id);
+            return await context.answerCallbackQuery('❌ Ошибка выдачи подписки, попробуйте позже');
         }
 
-        await useFreeTrial(context.from.id, false);
         const text = `
 ✅ Ваша пробная подписка активирована
 

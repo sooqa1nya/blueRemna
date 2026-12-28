@@ -9,6 +9,7 @@ import { getUserSubRwId } from '../../database/user_sub.js';
 import { remnawave } from './index.js';
 import { getPlanById, getPlanByTag } from '../../database/sub_plans.js';
 import { code, customEmoji, format, italic } from 'gramio';
+import { isUnreachable } from '../../utils/is-unreachable.js';
 
 
 type RemnawaveWebhookUserEventsDto = components['schemas']['RemnawaveWebhookUserEventsDto'];
@@ -208,7 +209,8 @@ export const rwWh: FastifyPluginAsync = async (server: FastifyInstance) => {
                 console.warn(`Unhandled webhook event: ${body.scope}.${body.event}`);
             }
         } catch (error) {
-            if (body.scope === 'user' && body.data?.telegramId) {
+            console.error('[rwWh]', body.event, error);
+            if (isUnreachable(error) && body.scope === 'user' && body.data?.telegramId) {
                 const user = await findUser(body.data.telegramId);
                 if (user) {
                     await setActive(user.id, false);

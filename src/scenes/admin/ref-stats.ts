@@ -1,3 +1,5 @@
+import { isUnreachable } from '../../utils/is-unreachable.js';
+import { escapeHtml } from '../../utils/escape-html.js';
 import { Scene } from '@gramio/scenes';
 import { adminMenuKeyboard, retryRefStatsKeyboard } from '../../keyboards/admin.js';
 import { sceneCancelKeyboard } from '../../keyboards/scene-cancel.js';
@@ -75,8 +77,8 @@ export const refStatsScene = new Scene('ref_stats')
                     action: 'typing'
                 });
                 liveUsers++;
-            } catch {
-                await setActive(user.id, false);
+            } catch (error) {
+                if (isUnreachable(error)) await setActive(user.id, false);
                 deathUsers++;
             }
 
@@ -102,7 +104,7 @@ export const refStatsScene = new Scene('ref_stats')
         const totalAmount = payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
 
         const text = `
-🔗 Реферальная ссылка: <code>${context.scene.state.ref}</code>
+🔗 Реферальная ссылка: <code>${escapeHtml(context.scene.state.ref)}</code>
 
 👤 Всего: <code>${usersCount}</code>
   └ Активных: <code>${agreedPolicy} (${(agreedPolicy * 100 / usersCount).toFixed(2)}%)</code>
@@ -114,7 +116,7 @@ export const refStatsScene = new Scene('ref_stats')
 
 🆓 Пробных подписок: <code>${freeTrials} (${(freeTrials * 100 / usersCount).toFixed(2)}%)</code>
 🌐 Подключений: <code>${onlineAt} (${freeTrials ? (onlineAt * 100 / freeTrials).toFixed(2) : '0.00'}%)</code>
-💳 Оплат: <code>${totalAmount}₽</code> <code>(${payments.length})</code>
+💳 Оплат: <code>${totalAmount.toFixed(2)}₽</code> <code>(${payments.length})</code>
         `;
 
         await message.editText(text, {

@@ -9,7 +9,8 @@ export const upsertUser = async (id: string | number, username: string | null, f
         SET 
             username = ${username},
             first_name = ${firstName},
-            last_activity = NOW()
+            last_activity = NOW(),
+            is_active = TRUE
         RETURNING *
   `;
     return user;
@@ -47,6 +48,14 @@ export const useFreeTrial = async (id: string | number, status: boolean = true) 
         RETURNING id
     `;
     return result.length > 0; // Возвращает true, если обновление произошло
+};
+
+export const resetFreeTrial = async (id: string | number) => {
+    await sql`
+        UPDATE users
+        SET trial_key = FALSE
+        WHERE id = ${id}
+    `;
 };
 
 export const updateUserRefBalance = async (id: string | number, amount: number) => {

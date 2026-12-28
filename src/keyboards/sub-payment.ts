@@ -30,7 +30,9 @@ export const pricesKeyboard = async (planId: number, userSale: number, isSub?: b
     const keyboard = new InlineKeyboard();
     const prices = await getPricesByPlan(planId);
 
-    keyboard.text('Сменить тариф', 'change_plan', { style: 'primary' }).row();
+    if (isSub) {
+        keyboard.text('Сменить тариф', 'change_plan', { style: 'primary' }).row();
+    }
 
     const updatedPrices = await Promise.all(
         prices.map(async (x) => ({
@@ -61,12 +63,12 @@ export const starsData = new CallbackData('payment_stars')
     .number('priceId');
 export const paymentRefBalanceData = new CallbackData('payment_bot')
     .number('priceId');
-export const paymentServiceKeyboard = async (priceId: number, refBalance: string) => {
+export const paymentServiceKeyboard = async (priceId: number, refBalance: string, userSale: number) => {
     const [price] = await getPriceById(priceId);
 
     return new InlineKeyboard()
         .columns(1)
-        .addIf(Number(refBalance) >= Number(await finalPrice(price.amount, Number(refBalance))), InlineKeyboard.text('Баланс бота', paymentRefBalanceData.pack({ priceId }), { icon_custom_emoji_id: '5357080225463149588' }))
+        .addIf(Number(refBalance) >= Number(await finalPrice(price.amount, userSale)), InlineKeyboard.text('Баланс бота', paymentRefBalanceData.pack({ priceId }), { icon_custom_emoji_id: '5357080225463149588' }))
         .text('СБП', sbpPlategaData.pack({ priceId }), { icon_custom_emoji_id: '5447186509029452373' })
         .text('CryptoBot', cryptoBotData.pack({ priceId }), { icon_custom_emoji_id: '5361914370068613491' })
         .text('Stars', starsData.pack({ priceId }), { icon_custom_emoji_id: '5321485469249198987' })
