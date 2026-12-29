@@ -25,7 +25,7 @@ export const userKeyKeyboard = async (userId: string, subUrl: string, isDeviceLi
         .addIf(!isDeviceLimit, InlineKeyboard.text('Расширить лимит', 'extend_limit', { icon_custom_emoji_id: '5280618425931050474' }))
         .text('Мои устройства', 'user_hwid_devices', { icon_custom_emoji_id: '5280596985454309850' })
         .row()
-        .addIf(showTraffic, InlineKeyboard.text('Докупить трафик', 'buy_traffic'))
+        .addIf(showTraffic, InlineKeyboard.text('Докупить трафик', 'buy_traffic', { icon_custom_emoji_id: '5303011736872332979' }))
         .row()
         .text('Продлить', allPlansData.pack({ planId: Number(userSub1.sub_plan_id) }), { icon_custom_emoji_id: '5280612808113829539' })
         .row()
