@@ -59,7 +59,21 @@ export const plWh: FastifyPluginAsync = async (server: FastifyInstance) => {
 
         // Услуга выдана: сбой уведомлений не должен влиять на ответ
         try {
-            if (payment.months == 0) {
+            if (payment.traffic_gb) {
+                try {
+                    await bot.api.sendMessage({
+                        chat_id: process.env.LOG_CHAT_ID!,
+                        text: `💳 Покупка трафика\n\n- Пользователь: <code>${payment.user_id}</code>\n- Сервис: <code>${payment.service}</code>\n- Объём: <code>${payment.traffic_gb} ГБ</code>\n- Цена: <code>${payment.amount}₽</code>`,
+                        parse_mode: 'HTML'
+                    });
+                } catch { }
+
+                await bot.api.sendMessage({
+                    chat_id: payment.user_id,
+                    text: `✅ Оплата за ${payment.traffic_gb} ГБ трафика получена.`,
+                    reply_markup: backToMainMenuKeyboard
+                });
+            } else if (payment.months == 0) {
                 try {
                     await bot.api.sendMessage({
                         text: `💳 Покупка доп устройств\n\n- Пользователь: <code>${payment.user_id}</code>\n- Сервис: <code>${payment.service}</code>\n- Цена: <code>${payment.amount}₽</code>`,

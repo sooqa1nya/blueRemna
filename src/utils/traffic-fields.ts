@@ -46,3 +46,35 @@ export const trafficFields = (user: TrafficUser, plan: ISubPlans, plans: ISubPla
         activeInternalSquads: squads(defaultPlan.internal_squad)
     };
 };
+
+export const TRAFFIC_PACKS: Record<number, number> = { 10: 50, 25: 100, 50: 150 };
+
+export const currentPeriod = (date = new Date()) => date.toISOString().slice(0, 7);
+
+// Панель сбрасывает трафик 1-го числа
+export const nextResetDate = (now = new Date()) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+
+// Пакет сгорает после сброса в следующем месяце. Ручной сброс в том же месяце пакет не отменяет.
+export const isPackExpired = (period: string | null, lastResetAt: string | Date | null | undefined) =>
+    !!period && !!lastResetAt && currentPeriod(new Date(lastResetAt)) > period;
+
+// Добавляет пакет к рассчитанным полям. Если лимит исчерпан, пакет считается от текущего расхода.
+export const withPack = (fields: ReturnType<typeof trafficFields>, user: TrafficUser, plan: ISubPlans, gb: number) => {
+    const enabled = fields.activeInternalSquads.includes(plan.internal_squad);
+    return {
+        ...fields,
+        trafficLimitBytes: (enabled ? fields.trafficLimitBytes : user.userTraffic.usedTrafficBytes) + gb * GB,
+        activeInternalSquads: [...new Set([...fields.activeInternalSquads, plan.internal_squad])]
+    };
+};
+
+export const trafficState = (user: TrafficUser, plan: ISubPlans): 'ok' | 'low' | 'out' => {
+    if (plan.tag === 'default') return 'ok';
+
+    const used = user.userTraffic.usedTrafficBytes;
+    const limit = user.trafficLimitBytes;
+    const enabled = user.activeInternalSquads.some(x => x.uuid === plan.internal_squad);
+
+    if ((limit > 0 && enabled && used >= limit) || (!enabled && used >= BASE_LIMIT)) return 'out';
+    return limit > 0 && used >= limit * 0.9 ? 'low' : 'ok';
+};

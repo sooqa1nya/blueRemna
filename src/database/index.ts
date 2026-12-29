@@ -105,6 +105,10 @@ export const initDatabase = async () => {
             CREATE INDEX IF NOT EXISTS idx_payments_sub_plan_id ON payments(sub_plan_id)
         `;
 
+        await sql`ALTER TABLE payments ADD COLUMN IF NOT EXISTS traffic_gb INT`;
+        await sql`ALTER TABLE user_sub ADD COLUMN IF NOT EXISTS traffic_period VARCHAR(7)`;
+        await sql`ALTER TABLE user_sub ADD COLUMN IF NOT EXISTS traffic_warned VARCHAR(32)`;
+
         await sql`
             CREATE TABLE IF NOT EXISTS settings (
                 id SERIAL PRIMARY KEY,

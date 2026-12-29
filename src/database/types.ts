@@ -29,6 +29,8 @@ export interface IUserSub {
     username: string;
     sub_plan_id: string;
     is_limit_extended: boolean;
+    traffic_period: string | null;
+    traffic_warned: string | null;
 }
 
 export interface IPayment {
@@ -41,6 +43,7 @@ export interface IPayment {
     status: 'pending' | 'process' | 'paid' | 'chargebacked' | 'partially_refunded' | 'disputed';
     months: number;
     sub_plan_id: string;
+    traffic_gb: number | null;
     payload: string | null;
 }
 

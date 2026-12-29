@@ -1,3 +1,4 @@
+import { traffic } from './handlers/traffic.js';
 import { Bot } from 'gramio';
 
 import { mainMenu } from './handlers/main-menu.js';
@@ -31,6 +32,7 @@ export const bot = new Bot(process.env.BOT_TOKEN as string)
     .extend(mainMenu)
     .extend(subPayment)
     .extend(activeKeys)
+    .extend(traffic)
     .extend(freeTrial)
     .extend(affilianteProgram)
     .extend(help)

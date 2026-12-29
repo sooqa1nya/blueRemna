@@ -27,6 +27,9 @@ const handleUserLimited = async (body: RemnawaveWebhookUserEventsDto) => {
     await notifyTraffic(userSub.id, await syncTraffic(userSub.id));
 };
 
+// Порог настраивается в панели; само предупреждение о 90% решает syncTraffic
+const handleUserBandwidthThreshold = handleUserLimited;
+
 const handleUserTrafficReset = async (body: RemnawaveWebhookUserEventsDto) => {
     const [userSub] = await getUserSubRwId(body.data.id);
     if (!userSub) return;
@@ -154,6 +157,7 @@ export const webhookHandlers: Record<string, Record<string, EventHandler>> = {
         'user.expired': handleUserExpired,
         'user.expiration': handleUserExpiration,
         'user.limited': handleUserLimited,
+        'user.bandwidth_usage_threshold_reached': handleUserBandwidthThreshold,
         'user.traffic_reset': handleUserTrafficReset
     },
     crm: {

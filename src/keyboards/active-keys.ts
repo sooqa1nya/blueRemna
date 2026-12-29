@@ -9,7 +9,7 @@ import { getPlanById, getSubPlans } from '../database/sub_plans.js';
 
 
 // Клавиатура подписки
-export const userKeyKeyboard = async (userId: string, subUrl: string, isDeviceLimit: boolean) => {
+export const userKeyKeyboard = async (userId: string, subUrl: string, isDeviceLimit: boolean, showTraffic: boolean) => {
     const [userSub1] = await getUserSub(userId);
     return new InlineKeyboard()
         .text('Сменить тариф', 'change_plan', { style: 'danger' })
@@ -24,6 +24,8 @@ export const userKeyKeyboard = async (userId: string, subUrl: string, isDeviceLi
         .row()
         .addIf(!isDeviceLimit, InlineKeyboard.text('Расширить лимит', 'extend_limit', { icon_custom_emoji_id: '5280618425931050474' }))
         .text('Мои устройства', 'user_hwid_devices', { icon_custom_emoji_id: '5280596985454309850' })
+        .row()
+        .addIf(showTraffic, InlineKeyboard.text('Докупить трафик', 'buy_traffic'))
         .row()
         .text('Продлить', allPlansData.pack({ planId: Number(userSub1.sub_plan_id) }), { icon_custom_emoji_id: '5280612808113829539' })
         .row()

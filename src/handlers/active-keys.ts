@@ -11,7 +11,9 @@ import { platega } from '../services/platega/index.js';
 import { addPayment, getPayment } from '../database/payment.js';
 import { cryptoBot } from '../services/crypto-bot/index.js';
 import { getPlanById, getSubPlans } from '../database/sub_plans.js';
-import { trafficFields } from '../utils/traffic-fields.js';
+import { safeEdit } from '../utils/safe-edit.js';
+import { escapeHtml } from '../utils/escape-html.js';
+import { GB, trafficFields, trafficState } from '../utils/traffic-fields.js';
 import { withUserLock } from '../utils/user-lock.js';
 import { recalculateSubscription } from '../utils/recalculateSubscription.js';
 import { getMonthPrice, getPricesByPlan } from '../database/sub_prices.js';
@@ -36,17 +38,30 @@ export const activeKeys = new Composer({ name: 'activeKeys' })
 
         const [plan] = await getPlanById(Number(userSub.sub_plan_id));
 
+        let trafficText = '';
+        if (plan.tag !== 'default') {
+            const used = user.response.userTraffic.usedTrafficBytes;
+            const state = trafficState(user.response, plan);
+            if (state === 'out') {
+                trafficText = '\n🛑 <b>Трафик «Белые списки» закончился.</b> Докупите пакет или дождитесь сброса 1-го числа.\n';
+            } else {
+                trafficText = `\n📶 Трафик «Белые списки»: <code>${(used / GB).toFixed(1)} из ${(user.response.trafficLimitBytes / GB).toFixed(1)} ГБ</code>\n`;
+                if (state === 'low') trafficText += '⚠️ <b>Трафик скоро закончится.</b>\n';
+            }
+        }
+        const showTraffic = plan.tag !== 'default' && daysRemaining > 0;
+
         const text = `
 👤 Подписка: <code>${userSub.username}</code>
     
 📋 Тариф: <code>${plan.name}</code>
 📆 Действует до: <code>${expire.toLocaleDateString('ru-RU')}</code>
 ⏳ Осталось: <code>${daysRemaining > 0 ? daysRemaining : '0'}д</code>
-${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>${user.response.hwidDeviceLimit}</code>\n` : ''}
+${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>${user.response.hwidDeviceLimit}</code>\n` : ''}${trafficText}
 `;
 
         await context.editText(text, {
-            reply_markup: await keyboard.userKeyKeyboard(userSub.id, user.response.subscriptionUrl, userSub.is_limit_extended),
+            reply_markup: await keyboard.userKeyKeyboard(userSub.id, user.response.subscriptionUrl, userSub.is_limit_extended, showTraffic),
             parse_mode: 'HTML',
             link_preview_options: { is_disabled: true }
         });
@@ -289,7 +304,7 @@ ${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>$
     // Проверка оплаты СБП Platega и CryptoBot 
     .callbackQuery(keyboard.extendCheckPaymentData, async context => {
         const [payment] = await getPayment(context.queryData.paymentId);
-        if (!payment || Number(payment.user_id) !== context.from.id || payment.months !== 0) {
+        if (!payment || Number(payment.user_id) !== context.from.id || payment.months !== 0 || payment.traffic_gb) {
             return context.answerCallbackQuery('❌ Счет не найден');
         }
         if (payment.status !== 'pending') {
@@ -405,7 +420,12 @@ ${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>$
     .callbackQuery(keyboard.selectChangePlanData, async context => {
         await context.answerCallbackQuery();
         const [plan] = await getPlanById(context.queryData.planId);
-        const hosts = await remnawave.getHostsByTag(plan.tag);
+        let hosts = await remnawave.getHostsByTag(plan.tag);
+        if (plan.tag !== 'default') {
+            // Вместе с тарифом выдаётся и сквад default: его серверы идут ниже
+            const defaultHosts = await remnawave.getHostsByTag('default');
+            hosts = [...new Set([...(hosts ?? []), ...(defaultHosts ?? [])])];
+        }
         const prices = await getPricesByPlan(context.queryData.planId);
 
         let pricesText: string = '';
@@ -429,8 +449,8 @@ ${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>$
 Стоимость тарифа:
 <blockquote>${pricesText}</blockquote>
 
-${hosts ? `Доступ к серверам:
-<blockquote>${hosts.join('\n')}</blockquote>` : ''}
+${hosts?.length ? `Доступ к серверам:
+<blockquote>${hosts.map(escapeHtml).join('\n')}</blockquote>` : ''}
 
 ⚠️ После смены тарифа будет пересчет количества оставшихся дней в большую или меньшую сторону, в зависимости от стоимости тарифов.
 `;
@@ -441,53 +461,68 @@ ${hosts ? `Доступ к серверам:
     })
 
     // Смена тарифного плана
-    .callbackQuery(keyboard.applyChangePlanData, context => withUserLock(context.from.id, async () => {
-        const [userSub] = await getUserSub(context.from.id);
-        if (!userSub) {
-            return await context.answerCallbackQuery('❌ Сначала оформите подписку');
-        }
-        const rwUser = await remnawave.getUserByUserId(userSub.rw_user_id);
+    .callbackQuery(keyboard.applyChangePlanData, async context => {
+        // Отвечаем на нажатие сразу: запросы к панели могут идти долго
+        // Обрыв связи на ответе не должен отменять смену тарифа
+        await context.answerCallbackQuery('⏳ Меняю тариф...').catch(error => console.error('[change-plan] answer', error));
 
-        const [fromPrice] = await getMonthPrice(Number(userSub.sub_plan_id));
-        const [toPrice] = await getMonthPrice(context.queryData.planId);
+        try {
+            await withUserLock(context.from.id, async () => {
+                const [userSub] = await getUserSub(context.from.id);
+                if (!userSub) {
+                    return await safeEdit(context, '❌ Сначала оформите подписку', { reply_markup: keyboard.backToMainMenuKeyboard });
+                }
+                // Повторное нажатие: тариф уже сменён
+                if (Number(userSub.sub_plan_id) === context.queryData.planId) {
+                    return await safeEdit(context, '🟢 Этот тарифный план уже используется', { reply_markup: keyboard.backKeyboard('user_sub') });
+                }
+                const rwUser = await remnawave.getUserByUserId(userSub.rw_user_id);
 
-        const recalc = recalculateSubscription(
-            new Date(rwUser!.response.expireAt),
-            { price: Number(fromPrice.amount), durationDays: fromPrice.days },
-            { price: Number(toPrice.amount), durationDays: toPrice.days }
-        );
+                const [fromPrice] = await getMonthPrice(Number(userSub.sub_plan_id));
+                const [toPrice] = await getMonthPrice(context.queryData.planId);
 
-        const plans = await getSubPlans();
-        const plan = plans.find(x => Number(x.id) === Number(context.queryData.planId));
-        if (!rwUser || !plan) {
-            return await context.answerCallbackQuery('❌ Ошибка смены тарифа. Попробуйте позже.');
-        }
+                const recalc = recalculateSubscription(
+                    new Date(rwUser!.response.expireAt),
+                    { price: Number(fromPrice.amount), durationDays: fromPrice.days },
+                    { price: Number(toPrice.amount), durationDays: toPrice.days }
+                );
 
-        const updated = await remnawave.updateUser({
-            id: userSub.rw_user_id,
-            ...trafficFields(rwUser.response, plan, plans),
-            ...(recalc.deltaDays !== 0 && {
-                expireAt: recalc.newExpireDate.toISOString(),
-            })
-        });
+                const plans = await getSubPlans();
+                const plan = plans.find(x => Number(x.id) === Number(context.queryData.planId));
+                if (!rwUser || !plan) {
+                    throw new Error('Не найден тариф или пользователь RemnaWave');
+                }
 
-        if (!updated) {
-            return context.answerCallbackQuery('❌ Ошибка смены тарифа. Попробуйте позже.');
-        }
+                const updated = await remnawave.updateUser({
+                    id: userSub.rw_user_id,
+                    ...trafficFields(rwUser.response, plan, plans),
+                    ...(recalc.deltaDays !== 0 && {
+                        expireAt: recalc.newExpireDate.toISOString(),
+                    })
+                });
 
-        await updateUserSubPlanID(context.from.id, context.queryData.planId);
+                if (!updated) {
+                    throw new Error('RemnaWave не обновил пользователя');
+                }
 
-        const text = `
+                await updateUserSubPlanID(context.from.id, context.queryData.planId);
+
+                const text = `
 ✅ Тарифный план изменён
 
 Новая дата истечения: ${recalc.newExpireDate.toLocaleDateString('ru-RU')} (${recalc.deltaDays}д)
         `;
 
-        await context.editText(text, {
-            parse_mode: 'HTML',
-            reply_markup: keyboard.backKeyboard('user_sub')
-        });
-    }))
+                await safeEdit(context, text, {
+                    parse_mode: 'HTML',
+                    reply_markup: keyboard.backKeyboard('user_sub')
+                });
+            });
+        } catch (error) {
+            console.error('[change-plan]', context.from.id, error);
+            await safeEdit(context, '❌ Не удалось сменить тариф. Откройте профиль и проверьте текущий тариф или обратитесь в поддержку.', { reply_markup: keyboard.backKeyboard('user_sub') });
+        }
+    })
 
     // Уведомление о текущем тарифном плане
     .callbackQuery('current_plan_notify', async context => {

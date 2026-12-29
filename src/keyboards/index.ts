@@ -7,3 +7,4 @@ export * from './free-trial.js';
 export * from './help.js';
 export * from './other.js';
 export * from './scene-cancel.js';
+export * from './traffic.js';

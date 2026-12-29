@@ -10,10 +10,13 @@ import { getPriceById } from '../database/sub_prices.js';
 import { getUserSub } from '../database/user_sub.js';
 import { copyWebappMenuKeyboard } from '../keyboards/other.js';
 import { fulfillPayment } from '../utils/fulfill-payment.js';
+import { canBuyTraffic } from '../utils/add-traffic.js';
+import { TRAFFIC_PACKS } from '../utils/traffic-fields.js';
+import { trafficCheckData } from '../keyboards/traffic.js';
 import { isPlanMismatch, PLAN_MISMATCH_TEXT } from '../utils/plan-mismatch.js';
 
 
-type StarsPayload = { e: boolean; priceId?: number; };
+type StarsPayload = { e: boolean; priceId?: number; t?: number; };
 
 export const starsPayment = new Composer({ name: 'starsPayment' })
     .on('pre_checkout_query', async context => {
@@ -29,6 +32,10 @@ export const starsPayment = new Composer({ name: 'starsPayment' })
                 const amount = Math.round(Number(limit.price) / Number(process.env.STARS_COEFFICIENT));
                 if (context.totalAmount !== amount) error = 'Цена изменилась, создайте новый счёт';
             }
+        } else if (payload.t) {
+            const amount = Math.round(TRAFFIC_PACKS[payload.t] / Number(process.env.STARS_COEFFICIENT));
+            if (!await canBuyTraffic(context.from.id)) error = 'Докупка трафика сейчас недоступна';
+            else if (context.totalAmount !== amount) error = 'Цена изменилась, создайте новый счёт';
         } else {
             const [price] = payload.priceId ? await getPriceById(payload.priceId) : [];
             if (!price) error = 'Тариф больше недоступен';
@@ -55,13 +62,13 @@ export const starsPayment = new Composer({ name: 'starsPayment' })
         if (existing) return;
 
         const [price] = !payload.e && payload.priceId ? await getPriceById(payload.priceId) : [];
-        if (!payload.e && !price) {
+        if (!payload.e && !payload.t && !price) {
             console.error('[stars-payment] не найдена цена подписки', context.from.id, chargeId, payload);
             await context.send('❌ Ошибка выдачи подписки, обратитесь в поддержку');
             return;
         }
 
-        // months = 0 означает расширение лимита устройств
+        // months = 0: расширение лимита устройств или пакет трафика (traffic_gb)
         const [payment] = await addPayment(
             context.from.id,
             'Stars',
@@ -69,24 +76,34 @@ export const starsPayment = new Composer({ name: 'starsPayment' })
             totalAmount * Number(process.env.STARS_COEFFICIENT!),
             price?.months ?? 0,
             price?.plan_id ?? null,
-            context.dbuser?.payload || null
+            context.dbuser?.payload || null,
+            payload.t ?? null
         );
 
         try {
-            await context.send(`💳 ${payload.e ? 'Покупка доп устройств' : 'Покупка подписки'}\n\n- Пользователь: <code>${context.from.id}</code>\n- Сервис: <code>Stars</code>${price ? `\n- Срок: <code>${price.months} мес.</code>` : ''}\n- Цена: <code>${totalAmount} Stars</code>`, {
+            await context.send(`💳 ${payload.t ? `Покупка трафика ${payload.t} ГБ` : payload.e ? 'Покупка доп устройств' : 'Покупка подписки'}\n\n- Пользователь: <code>${context.from.id}</code>\n- Сервис: <code>Stars</code>${price ? `\n- Срок: <code>${price.months} мес.</code>` : ''}\n- Цена: <code>${totalAmount} Stars</code>`, {
                 chat_id: process.env.LOG_CHAT_ID!,
                 parse_mode: 'HTML'
             });
         } catch { }
 
+        let result: Awaited<ReturnType<typeof fulfillPayment>>;
         try {
-            await fulfillPayment(payment);
+            result = await fulfillPayment(payment);
         } catch (e) {
             console.error('Ошибка stars-payment => fulfillPayment', payment.id, e);
-            const data = payload.e ? extendCheckPaymentData : checkPaymentData;
+            const data = payload.t ? trafficCheckData : payload.e ? extendCheckPaymentData : checkPaymentData;
             await context.send('❌ Оплата получена, но выдать услугу не удалось. Повторно платить не нужно: нажмите кнопку позже или обратитесь в поддержку.', {
                 reply_markup: new InlineKeyboard().text('Повторить выдачу', data.pack({ paymentId: payment.id }))
             });
+            return;
+        }
+
+        if (payload.t) {
+            // Если тариф успел смениться, сумма уже на балансе и об этом отправлено отдельное сообщение
+            if (result === 'done') {
+                await context.send(`✅ Добавлено ${payload.t} ГБ трафика.`, { reply_markup: backToMainMenuKeyboard });
+            }
             return;
         }
 

@@ -16,6 +16,26 @@ export const getUserSub = async (userId: string | number) => {
     `;
 };
 
+// Месяц (YYYY-MM), в котором куплен действующий пакет трафика
+export const setTrafficPeriod = async (userId: number, period: string | null) => {
+    await sql`
+        UPDATE user_sub
+        SET traffic_period = ${period}
+        WHERE id = ${userId}
+    `;
+};
+
+// true, если такое предупреждение ещё не отправлялось
+export const claimTrafficWarning = async (userId: number, key: string): Promise<boolean> => {
+    const result = await sql`
+        UPDATE user_sub
+        SET traffic_warned = ${key}
+        WHERE id = ${userId} AND traffic_warned IS DISTINCT FROM ${key}
+        RETURNING id
+    `;
+    return result.length > 0;
+};
+
 export const getAllUserSubs = async () => {
     return await sql<IUserSub[]>`
         SELECT * FROM user_sub
