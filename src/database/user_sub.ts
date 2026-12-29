@@ -16,6 +16,12 @@ export const getUserSub = async (userId: string | number) => {
     `;
 };
 
+export const getAllUserSubs = async () => {
+    return await sql<IUserSub[]>`
+        SELECT * FROM user_sub
+    `;
+};
+
 export const getUserSubRwId = async (userId: string | number) => {
     return await sql<IUserSub[]>`
         SELECT * FROM user_sub

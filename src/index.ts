@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { bot } from './bot.js';
 import { serverFastify } from './services/webhooks/index.js';
+import { startTrafficSync } from './utils/sync-traffic.js';
 import { initDatabase } from './database/index.js';
 
 
@@ -25,6 +26,7 @@ const botStart = async () => {
 
     serverFastify();
     await initDatabase();
+    startTrafficSync();
     await bot.start();
 };
 

@@ -6,8 +6,8 @@ import { supportKeyboard } from '../../keyboards/main.js';
 import { findUser, setActive } from '../../database/users.js';
 import { extendSubKeyboard } from '../../keyboards/sub-payment.js';
 import { getUserSubRwId } from '../../database/user_sub.js';
-import { remnawave } from './index.js';
-import { getPlanById, getPlanByTag } from '../../database/sub_plans.js';
+import { getPlanById } from '../../database/sub_plans.js';
+import { notifyTraffic, syncTraffic } from '../../utils/sync-traffic.js';
 import { code, customEmoji, format, italic } from 'gramio';
 import { isUnreachable } from '../../utils/is-unreachable.js';
 
@@ -21,46 +21,24 @@ type EventHandler = (body: any) => Promise<void>;
 
 
 const handleUserLimited = async (body: RemnawaveWebhookUserEventsDto) => {
-    if (!body.data.telegramId) return;
+    const [userSub] = await getUserSubRwId(body.data.id);
+    if (!userSub) return;
 
-    const [defaultSquad] = await getPlanByTag('default');
-
-    await remnawave.updateUser({
-        id: body.data.id,
-        trafficLimitStrategy: body.data.trafficLimitStrategy,
-        trafficLimitBytes: 51 * 1073741824,
-        activeInternalSquads: [defaultSquad.internal_squad]
-    });
-
-    const [sub] = await getUserSubRwId(body.data.id);
-    await bot.api.sendMessage({
-        chat_id: body.data.telegramId,
-        text: format`${customEmoji('⚠️', '5283024492380073731')} Достигнут лимит трафика у тарифа "Белые списки", сервера входящие в тариф отключены. Вы можете купить дополнительный пакет трафика в меню подписки или дождаться ежемесячного сброса.`
-    });
+    await notifyTraffic(userSub.id, await syncTraffic(userSub.id));
 };
 
 const handleUserTrafficReset = async (body: RemnawaveWebhookUserEventsDto) => {
-    if (!body.data.telegramId) return;
-
-    let internalSquads: Array<string> = [];
     const [userSub] = await getUserSubRwId(body.data.id);
+    if (!userSub) return;
+
+    await syncTraffic(userSub.id, { reset: true });
+
+    // У безлимитного тарифа сообщать о сбросе не о чем
     const [plan] = await getPlanById(Number(userSub.sub_plan_id));
-
-    internalSquads.push(plan.internal_squad);
-    if (plan.tag !== 'default') {
-        const [defaultSquad] = await getPlanByTag('default');
-        internalSquads.push(defaultSquad.internal_squad);
-    }
-
-    await remnawave.updateUser({
-        id: body.data.id,
-        trafficLimitStrategy: body.data.trafficLimitStrategy,
-        trafficLimitBytes: 50 * 1073741824,
-        activeInternalSquads: internalSquads
-    });
+    if (!plan || plan.tag === 'default') return;
 
     await bot.api.sendMessage({
-        chat_id: body.data.telegramId,
+        chat_id: Number(userSub.id),
         text: format`${customEmoji('✅', '5282937545062136804')} У вашей подписки был сброшен месячный лимит трафика.`
     });
 };

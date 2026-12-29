@@ -13,7 +13,6 @@ export const extendDeviceLimit = async (userId: number) => {
     const limit = await getLimitExtend();
     const updated = await remnawave.updateUser({
         id: user.response.id,
-        trafficLimitStrategy: 'NO_RESET',
         hwidDeviceLimit: Number(user.response.hwidDeviceLimit!) + Number(limit.devices)
     });
     if (!updated) throw new Error('RemnaWave: не удалось расширить лимит');

@@ -1,4 +1,6 @@
-import { getPlanById, getPlanByTag } from '../database/sub_plans.js';
+import { getPlanByTag, getSubPlans } from '../database/sub_plans.js';
+import { trafficFields } from './traffic-fields.js';
+import { withUserLock } from './user-lock.js';
 import { getMonthPrice } from '../database/sub_prices.js';
 import { createUserSub, getUserSub, updateUserSubPlanID } from '../database/user_sub.js';
 import { remnawave } from '../services/remnawave/index.js';
@@ -15,7 +17,10 @@ const convertDays = async (days: number, fromPlanId: number, toPlanId: number) =
 };
 
 // planId не передаётся только для пробного периода
-export const userSubUpdate = async (userId: string | number, { days = 3, planId }: { days?: number; planId?: number; } = {}) => {
+export const userSubUpdate = (userId: string | number, options: { days?: number; planId?: number; } = {}) =>
+    withUserLock(userId, () => applySubUpdate(userId, options));
+
+const applySubUpdate = async (userId: string | number, { days = 3, planId }: { days?: number; planId?: number; }) => {
     const [userSub] = await getUserSub(userId);
     const currentPlanId = userSub?.sub_plan_id ? Number(userSub.sub_plan_id) : undefined;
 
@@ -25,30 +30,23 @@ export const userSubUpdate = async (userId: string | number, { days = 3, planId 
         days = await convertDays(days, planId, subPlanId);
     }
 
-    const [plan] = await getPlanById(subPlanId);
-    const internalSquads: Array<string> = [plan.internal_squad];
-    if (plan.tag !== 'default') {
-        const [defaultSquad] = await getPlanByTag('default');
-        internalSquads.push(defaultSquad.internal_squad);
-    }
-
-    const limitStrategy = internalSquads.length > 1 ? 'MONTH' : 'NO_RESET';
-    const limitBytes = internalSquads.length > 1 ? 50 * 1073741824 : 0;
+    const plans = await getSubPlans();
+    const plan = plans.find(x => Number(x.id) === subPlanId);
+    if (!plan) throw new Error(`Не найден тариф ${subPlanId}`);
     const currentDate = new Date();
 
     if (!userSub) {
+        const fields = trafficFields({ trafficLimitBytes: 0, activeInternalSquads: [], userTraffic: { usedTrafficBytes: 0 } }, plan, plans);
         const profileUsername = `id${String(userId).slice(0, 2)}${currentDate.getTime()}`; // Создаем уникальный username для профиля
         currentDate.setDate(currentDate.getDate() + days);
 
         const user = await remnawave.createUser({
             username: profileUsername,
             status: 'ACTIVE',
-            trafficLimitStrategy: limitStrategy,
-            trafficLimitBytes: limitBytes,
+            ...fields,
             expireAt: currentDate.toISOString(),
             telegramId: Number(userId),
             hwidDeviceLimit: 5,
-            activeInternalSquads: internalSquads,
             externalSquadUuid: await remnawave.getExternalSquad()
         });
         if (!user) throw new Error('RemnaWave: не удалось создать пользователя');
@@ -66,11 +64,8 @@ export const userSubUpdate = async (userId: string | number, { days = 3, planId 
 
     const updated = await remnawave.updateUser({
         id: userSub.rw_user_id,
-        trafficLimitStrategy: limitStrategy,
-        trafficLimitBytes: limitBytes,
-        expireAt: date.toISOString(),
-        // Тариф подписки был удалён: выдаём сквады купленного
-        ...(!currentPlanId && { activeInternalSquads: internalSquads })
+        ...trafficFields(user.response, plan, plans),
+        expireAt: date.toISOString()
     });
     if (!updated) throw new Error('RemnaWave: не удалось продлить подписку');
 

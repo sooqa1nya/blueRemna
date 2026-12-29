@@ -10,7 +10,9 @@ import { claimLimitExtended, getUserSub, setLimitExtended, updateUserSubPlanID }
 import { platega } from '../services/platega/index.js';
 import { addPayment, getPayment } from '../database/payment.js';
 import { cryptoBot } from '../services/crypto-bot/index.js';
-import { getPlanById, getPlanByTag, getSubPlans } from '../database/sub_plans.js';
+import { getPlanById, getSubPlans } from '../database/sub_plans.js';
+import { trafficFields } from '../utils/traffic-fields.js';
+import { withUserLock } from '../utils/user-lock.js';
 import { recalculateSubscription } from '../utils/recalculateSubscription.js';
 import { getMonthPrice, getPricesByPlan } from '../database/sub_prices.js';
 import { finalPrice } from '../utils/final-price.js';
@@ -439,7 +441,7 @@ ${hosts ? `Доступ к серверам:
     })
 
     // Смена тарифного плана
-    .callbackQuery(keyboard.applyChangePlanData, async context => {
+    .callbackQuery(keyboard.applyChangePlanData, context => withUserLock(context.from.id, async () => {
         const [userSub] = await getUserSub(context.from.id);
         if (!userSub) {
             return await context.answerCallbackQuery('❌ Сначала оформите подписку');
@@ -455,31 +457,15 @@ ${hosts ? `Доступ к серверам:
             { price: Number(toPrice.amount), durationDays: toPrice.days }
         );
 
-        let internalSquads: Array<string> = [];
-
-        // Сохраняем кастомные внутренние сквады
-        const dbPlans = await getSubPlans();
-        let otherPlans = rwUser!.response.activeInternalSquads
-            .filter(x => !dbPlans.some(plan => plan.internal_squad.includes(x.uuid)))
-            .map(x => x.uuid);
-        internalSquads.push(...otherPlans);
-
-        // Добавляем пользователю внутренние сквады
-        const [plan] = await getPlanById(context.queryData.planId);
-        internalSquads.push(plan.internal_squad);
-        if (plan.tag !== 'default') {
-            const [defaultSquad] = await getPlanByTag('default');
-            internalSquads.push(defaultSquad.internal_squad);
+        const plans = await getSubPlans();
+        const plan = plans.find(x => Number(x.id) === Number(context.queryData.planId));
+        if (!rwUser || !plan) {
+            return await context.answerCallbackQuery('❌ Ошибка смены тарифа. Попробуйте позже.');
         }
-
-        const limitStrategy = internalSquads.length > 1 ? 'MONTH' : 'NO_RESET';
-        const limitBytes = internalSquads.length > 1 ? 50 * 1073741824 : 0;
 
         const updated = await remnawave.updateUser({
             id: userSub.rw_user_id,
-            trafficLimitStrategy: limitStrategy,
-            trafficLimitBytes: limitBytes,
-            activeInternalSquads: internalSquads,
+            ...trafficFields(rwUser.response, plan, plans),
             ...(recalc.deltaDays !== 0 && {
                 expireAt: recalc.newExpireDate.toISOString(),
             })
@@ -501,7 +487,7 @@ ${hosts ? `Доступ к серверам:
             parse_mode: 'HTML',
             reply_markup: keyboard.backKeyboard('user_sub')
         });
-    })
+    }))
 
     // Уведомление о текущем тарифном плане
     .callbackQuery('current_plan_notify', async context => {
