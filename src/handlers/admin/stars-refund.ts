@@ -6,9 +6,11 @@ import {
     aStarsInfoData,
     aStarsListData,
     aStarsRefundData,
+    aUserProfileKeyboard,
     backAUserProfileData
 } from '../../keyboards/admin.js';
 import { backKeyboard } from '../../keyboards/other.js';
+import { aUserProfileText } from '../../utils/text/a-user-profile-text.js';
 import { safeEdit } from '../../utils/safe-edit.js';
 
 
@@ -37,6 +39,12 @@ const paymentText = (payment: IPayment) => `<b>Платёж Stars</b>
 Сумма: <code>≈${starsCount(payment)} Stars (${payment.amount}₽)</code>
 ID транзакции: <code>${payment.payment_id}</code>`;
 
+const showProfile = async (context: Parameters<typeof safeEdit>[0], userId: string | number, notice = '') =>
+    safeEdit(context, notice + await aUserProfileText(userId), {
+        parse_mode: 'HTML',
+        reply_markup: aUserProfileKeyboard(userId)
+    });
+
 const backToList = (userId: string | number) => backKeyboard(aStarsListData.pack({ i: String(userId) }));
 
 export const starsRefundAdmin = new Composer({ name: 'admin-stars-refund' })
@@ -47,8 +55,7 @@ export const starsRefundAdmin = new Composer({ name: 'admin-stars-refund' })
 
         if (!payments.length) {
             await context.answerCallbackQuery({ text: 'У пользователя нет платежей Stars', show_alert: true });
-            // После последнего возврата на экране остался бы устаревший список
-            return await safeEdit(context, 'Платежей Stars нет', { reply_markup: back });
+            return await showProfile(context, userId);
         }
         await context.answerCallbackQuery();
 
@@ -115,7 +122,13 @@ export const starsRefundAdmin = new Composer({ name: 'admin-stars-refund' })
         }
 
         await updatePaymentStatus(payment.id, 'refunded');
-        await safeEdit(context, `✅ Платёж ${payment.id} отменён, звёзды возвращены.`, { reply_markup: backToList(payment.user_id) });
+        const done = `✅ Платёж ${payment.id} отменён, звёзды возвращены.`;
+        // Возвращать больше нечего: сразу открываем профиль пользователя
+        if ((await getLastStarsPayments(Number(payment.user_id))).length) {
+            await safeEdit(context, done, { reply_markup: backToList(payment.user_id) });
+        } else {
+            await showProfile(context, payment.user_id, `${done}\n`);
+        }
 
         await context.bot.api.sendMessage({
             chat_id: process.env.LOG_CHAT_ID!,
