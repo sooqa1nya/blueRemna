@@ -1,8 +1,8 @@
 import { CallbackData, InlineKeyboard } from 'gramio';
 import { backKeyboard, copyLinkKeyboard, emptyButtonKeyboard } from './other.js';
+import { TRAFFIC_PACKS } from '../utils/traffic-fields.js';
 import { getAllOs } from '../database/operating_systems.js';
 import { getVpnClientsByOs } from '../database/vpn_clients.js';
-import { remnawave } from '../services/remnawave/index.js';
 
 
 export const adminMenuKeyboard = async () => {
@@ -187,12 +187,38 @@ export const changeTgIdData = new CallbackData('a_change_tg')
     .string('userId');
 export const changeDescriptionData = new CallbackData('a_change_description')
     .string('userId');
+export const aResetTrafficData = new CallbackData('a_traffic_reset')
+    .string('userId');
+export const aTrafficPacksData = new CallbackData('a_traffic_packs')
+    .string('userId');
+export const aGrantTrafficData = new CallbackData('a_traffic_ask')
+    .string('userId')
+    .number('gb');
+export const aConfirmTrafficData = new CallbackData('a_traffic_do')
+    .string('userId')
+    .number('gb'); // 0 - сброс трафика
+
+export const aTrafficPacksKeyboard = (userId: string) => {
+    const keyboard = new InlineKeyboard().columns(1);
+    for (const gb of Object.keys(TRAFFIC_PACKS)) {
+        keyboard.text(`+${gb} ГБ`, aGrantTrafficData.pack({ userId, gb: Number(gb) }), { style: 'primary' });
+    }
+    return keyboard.combine(backKeyboard(aUserSubData.pack({ i: userId })));
+};
+
+export const aConfirmTrafficKeyboard = (userId: string, gb: number) => new InlineKeyboard()
+    .text('✅ Подтвердить', aConfirmTrafficData.pack({ userId, gb }), { style: 'success' }).row()
+    .text('Отмена', aUserSubData.pack({ i: userId }));
+
 export const aUserSubKeybard = (userId: string, deviceLimit: boolean, subUrl: string) => {
     return new InlineKeyboard()
         .text('ACTIVE/DISABLED', switchSubStatus.pack({ userId }), { style: 'danger' })
         .row()
         .combine(copyLinkKeyboard(subUrl))
         .webApp('Профиль', subUrl, { style: 'primary', icon_custom_emoji_id: '5280778108520146173' })
+        .row()
+        .text('Сбросить трафик', aResetTrafficData.pack({ userId }))
+        .text('Выдать трафик', aTrafficPacksData.pack({ userId }))
         .row()
         .text('Дни', changeSubDurationData.pack({ userId }), { icon_custom_emoji_id: '5283128757006151955' })
         .text('Лимит устройств', changeDeviceLimitData.pack({ userId }), { icon_custom_emoji_id: '5280596985454309850' })

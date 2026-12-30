@@ -83,7 +83,7 @@ export const notifyTraffic = async (userId: string | number, change: Change) => 
     await bot.api.sendMessage({
         chat_id: Number(userId),
         text: texts[change],
-        ...(change !== 'restored' && { reply_markup: new InlineKeyboard().text('Докупить трафик', 'buy_traffic') })
+        ...(change !== 'restored' && { reply_markup: new InlineKeyboard().text('Докупить трафик', 'buy_traffic', { icon_custom_emoji_id: '5303011736872332979' }) })
     });
 };
 

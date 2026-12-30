@@ -51,6 +51,18 @@ class RemnaWaveService {
         return response;
     };
 
+    public async resetUserTraffic(userId: number): Promise<boolean> {
+        const { error } = await this.client.POST('/api/users/{userId}/actions/reset-traffic', {
+            params: { path: { userId } }
+        });
+
+        if (error) {
+            console.error('RemnaWave API error:', error);
+            return false;
+        }
+        return true;
+    }
+
     public async getUserByUserId(userId: number) {
         const { data, error } = await this.client.GET('/api/users/{userId}', {
             params: { path: { userId } }
