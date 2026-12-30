@@ -104,7 +104,7 @@ ${!lastMailing ? '🔄 Рассылка' : '✅ Рассылка заверше�
                 }
             }
 
-            await scheduler.wait(4000);
+            await scheduler.wait(40);
         }
 
         mailingControllers.delete(context.from.id);
