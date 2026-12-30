@@ -1,4 +1,5 @@
 import { Composer, InlineKeyboard } from 'gramio';
+import { getPlanById } from '../../database/sub_plans.js';
 import { getUserSub } from '../../database/user_sub.js';
 import {
     aConfirmTrafficData,
@@ -21,6 +22,17 @@ const inProgress = new Set<string>();
 
 const backToSub = (userId: string) => new InlineKeyboard().text('К подписке', aUserSubData.pack({ i: userId }), { icon_custom_emoji_id: '5303011736872332979' });
 
+// Показывает, что именно записано в базе бота: в панели сквады могут отличаться
+const noLimitReason = async (userId: string) => {
+    const [userSub] = await getUserSub(userId);
+    if (!userSub?.sub_plan_id) return '❌ В базе бота у подписки не указан тариф (sub_plan_id пуст)';
+
+    const [plan] = await getPlanById(Number(userSub.sub_plan_id));
+    if (!plan) return `❌ Тариф с id ${userSub.sub_plan_id} не найден в базе бота`;
+
+    return `❌ В базе бота у пользователя тариф «${plan.name}» (id ${plan.id}, тег ${plan.tag}), у него нет лимита трафика`;
+};
+
 const apply = async (userId: string, gb: number): Promise<string> => {
     const [userSub] = await getUserSub(userId);
     if (!userSub) return '❌ У пользователя нет подписки';
@@ -34,7 +46,7 @@ const apply = async (userId: string, gb: number): Promise<string> => {
             console.error('[admin-traffic] sync', userId, error);
         }
     } else if (!await addTraffic(Number(userId), gb)) {
-        return '❌ У тарифа пользователя нет лимита трафика';
+        return await noLimitReason(userId);
     }
 
     const user = (await remnawave.getUserByUserId(userSub.rw_user_id).catch(() => undefined))?.response;
@@ -86,8 +98,8 @@ export const trafficAdmin = new Composer({ name: 'admin-traffic' })
             await safeEdit(context, text, { reply_markup: backToSub(userId) });
 
             if (!text.startsWith('✅')) return;
-            const log = `🛠 ${gb === 0 ? 'Сброс трафика' : `Выдача ${gb} ГБ`}\n\n- Пользователь: ${userId}\n- Админ: ${context.from.id}`;
-            await context.send(log, { chat_id: process.env.LOG_CHAT_ID! }).catch(() => { });
+            const log = `🛠 ${gb === 0 ? 'Сброс трафика' : `Выдача ${gb} ГБ`}\n\n- Пользователь: <code>${userId}</code>\n- Админ: <code>${context.from.id}</code>`;
+            await context.send(log, { chat_id: process.env.LOG_CHAT_ID!, parse_mode: 'HTML' }).catch(() => { });
             // О сбросе пользователю сообщает вебхук панели
             if (gb !== 0) {
                 await context.send(`🎁 Вам добавлено ${gb} ГБ трафика тарифа "Белые списки". Пакет действует до 1-го числа.`, { chat_id: Number(userId) }).catch(() => { });

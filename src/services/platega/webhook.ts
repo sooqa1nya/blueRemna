@@ -49,7 +49,8 @@ export const plWh: FastifyPluginAsync = async (server: FastifyInstance) => {
             try {
                 await bot.api.sendMessage({
                     chat_id: process.env.LOG_CHAT_ID!,
-                    text: `❌ Оплата получена, услуга не выдана. Платёж ${payment.id}, пользователь ${payment.user_id}`
+                    text: `❌ Оплата получена, услуга не выдана. Платёж <code>${payment.id}</code>, пользователь <code>${payment.user_id}</code>`,
+                    parse_mode: 'HTML'
                 });
             } catch { }
             // Не 200, чтобы колбэк не считался обработанным

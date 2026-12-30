@@ -80,7 +80,7 @@ export const userHwidDevicesKeyboard = async (rwUserId: number) => {
 
     keyboard
         .row()
-        .text('Назад', 'user_sub', { icon_custom_emoji_id: '5280996567736691822' });
+        .combine(backKeyboard('user_sub'));
 
     return keyboard;
 };
@@ -92,7 +92,8 @@ export const userDeviceKeyboard = async (hwid: string,) => {
     return new InlineKeyboard()
         .columns(1)
         .text('Удалить', removeHwidDeviceData.pack({ hwid }), { style: 'danger' })
-        .text('Назад', 'user_hwid_devices', { icon_custom_emoji_id: '5280996567736691822' });
+        .row()
+        .combine(backKeyboard('user_hwid_devices'));
 };
 
 // Выбор тарифного плана

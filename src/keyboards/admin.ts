@@ -156,7 +156,7 @@ export const adminVpnClientProfileKeyboard = async (osId: number, clientId: numb
         .text('Стиль', chooseButtonStyleData.pack({ os: osId, id: clientId }))
         .row()
         .text('Удалить', deleteVpnClientData.pack({ os: osId, id: clientId }), { style: 'danger' }).row()
-        .text('Назад', adminVpnClientsListData.pack({ id: osId }), { icon_custom_emoji_id: '5280996567736691822' });
+        .combine(backKeyboard(adminVpnClientsListData.pack({ id: osId })));
 };
 
 
@@ -171,7 +171,8 @@ export const changeStyleButtonKeyboard = async (osId: number, clientId: number) 
         .text('primary', newButtonStyleData.pack({ os: osId, id: clientId, style: 'primary' }), { style: 'primary' })
         .text('danger', newButtonStyleData.pack({ os: osId, id: clientId, style: 'danger' }), { style: 'danger' })
         .text('default', newButtonStyleData.pack({ os: osId, id: clientId, style: 'default' }))
-        .text('Назад', adminVpnClientData.pack({ os: osId, id: clientId }), { icon_custom_emoji_id: '5280996567736691822' });
+        .row()
+        .combine(backKeyboard(adminVpnClientData.pack({ os: osId, id: clientId })));
 };
 
 export const changeDeviceLimitData = new CallbackData('a_change_device_lim')
