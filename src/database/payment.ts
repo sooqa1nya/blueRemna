@@ -76,6 +76,26 @@ export const getUserPaidPayments = async (userId: number) => {
 };
 
 
+export const getLastStarsPayments = async (userId: number) => {
+    return await sql<IPayment[]>`
+        SELECT * FROM payments
+        WHERE user_id = ${userId} AND service = 'Stars' AND status = 'paid'
+        ORDER BY payment_time DESC, id DESC
+        LIMIT 10
+    `;
+};
+
+// Занимает платёж под возврат: повторное нажатие его уже не получит
+export const lockPaymentForRefund = async (id: number): Promise<boolean> => {
+    const result = await sql<IPayment[]>`
+        UPDATE payments
+        SET status = 'refunding'
+        WHERE id = ${id} AND service = 'Stars' AND status = 'paid'
+    `;
+
+    return result.count > 0;
+};
+
 export const getPaymentStats = async () => {
     return await sql < { count_today: number; sum_today: string; count_week: number; sum_week: string; count_month: number; sum_month: string; count_all: number; sum_all: string; }[]> `
         SELECT

@@ -71,6 +71,15 @@ export const aChangeUserRefProcData = new CallbackData('a_change_user_ref_p')
     .string('i'); // user id
 export const aUserSubData = new CallbackData('a_user_sub')
     .string('i'); // user id
+export const aStarsListData = new CallbackData('a_stars_list')
+    .string('i'); // user id
+export const aStarsInfoData = new CallbackData('a_stars_info')
+    .number('id'); // payment id
+export const aStarsAskData = new CallbackData('a_stars_ask')
+    .number('id');
+export const aStarsRefundData = new CallbackData('a_stars_refund')
+    .number('id');
+
 export const aUserProfileKeyboard = (userId: string | number) => {
     return new InlineKeyboard()
         .text('Реф. баланс', aChangeUserRefBalanceData.pack({ i: String(userId) }))
@@ -78,6 +87,8 @@ export const aUserProfileKeyboard = (userId: string | number) => {
         .row()
         .text('Скидка', aChangeUserSaleData.pack({ i: String(userId) }))
         .text('Подписка', aUserSubData.pack({ i: String(userId) }))
+        .row()
+        .text('Платежи Stars', aStarsListData.pack({ i: String(userId) }))
         .row()
         .combine(backAdminMenuKeyboard);
 };

@@ -1,4 +1,4 @@
-import { Composer, InlineKeyboard } from 'gramio';
+import { Composer } from 'gramio';
 import { getPlanById } from '../../database/sub_plans.js';
 import { getUserSub } from '../../database/user_sub.js';
 import {
@@ -10,6 +10,7 @@ import {
     aTrafficPacksKeyboard,
     aUserSubData
 } from '../../keyboards/admin.js';
+import { backKeyboard } from '../../keyboards/other.js';
 import { remnawave } from '../../services/remnawave/index.js';
 import { addTraffic } from '../../utils/add-traffic.js';
 import { safeEdit } from '../../utils/safe-edit.js';
@@ -20,7 +21,7 @@ import { GB, TRAFFIC_PACKS } from '../../utils/traffic-fields.js';
 // Защита от двойного нажатия, пока операция выполняется
 const inProgress = new Set<string>();
 
-const backToSub = (userId: string) => new InlineKeyboard().text('К подписке', aUserSubData.pack({ i: userId }), { icon_custom_emoji_id: '5303011736872332979' });
+const backToSub = (userId: string) => backKeyboard(aUserSubData.pack({ i: userId }), 'К подписке');
 
 // Показывает, что именно записано в базе бота: в панели сквады могут отличаться
 const noLimitReason = async (userId: string) => {

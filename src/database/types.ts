@@ -40,7 +40,7 @@ export interface IPayment {
     payment_id: string;
     payment_time: Date;
     amount: string;
-    status: 'pending' | 'process' | 'paid' | 'chargebacked' | 'partially_refunded' | 'disputed';
+    status: 'pending' | 'process' | 'paid' | 'chargebacked' | 'partially_refunded' | 'disputed' | 'refunding' | 'refunded';
     months: number;
     sub_plan_id: string;
     traffic_gb: number | null;

@@ -8,6 +8,7 @@ import { vpnClientsAdmin } from './vpn-clients.js';
 import { referralAdmin } from './referral.js';
 import { discountsAdmin } from './discounts.js';
 import { trafficAdmin } from './traffic.js';
+import { starsRefundAdmin } from './stars-refund.js';
 import { mainAdmin } from './main.js';
 
 export const admin = new Composer({ name: 'admin' })
@@ -20,4 +21,5 @@ export const admin = new Composer({ name: 'admin' })
     .extend(vpnClientsAdmin)
     .extend(referralAdmin)
     .extend(discountsAdmin)
-    .extend(trafficAdmin);
+    .extend(trafficAdmin)
+    .extend(starsRefundAdmin);
