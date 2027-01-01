@@ -2,7 +2,7 @@ import { FastifyInstance, FastifyPluginAsync, FastifyReply, FastifyRequest } fro
 import { CallbackPayload, PaymentStatus } from './types.js';
 import { getPaymentId, updatePaymentStatus } from '../../database/payment.js';
 import { bot } from '../../bot.js';
-import { copyWebappMenuKeyboard } from '../../keyboards/other.js';
+import { connectKeyboard } from '../../keyboards/other.js';
 import { backToMainMenuKeyboard } from '../../keyboards/main.js';
 import { fulfillPayment } from '../../utils/fulfill-payment.js';
 
@@ -98,20 +98,12 @@ export const plWh: FastifyPluginAsync = async (server: FastifyInstance) => {
                     });
                 } catch { }
 
-                const text = `
-✅ Подписка активирована
-
-ℹ️ Подключение
- <i>- Если у вас установлен Happ, нажмите кнопку "Подключить в Happ"
- - У вас другой клиент? Нажмите кнопку "Скопировать" и добавьте ключ вручную</i>
-
-<b>❗️ Если вы не разобрались как подключиться к VPN нажмите кнопку "Помощь с подключением" или обратитесь в поддержку</b>
-`;
+                const text = '✅ Подписка активирована\n\nНажмите «Подключиться», и бот по шагам поможет настроить VPN.';
                 await bot.api.sendMessage({
                     chat_id: payment.user_id,
                     text: text,
                     parse_mode: 'HTML',
-                    reply_markup: await copyWebappMenuKeyboard('👤 Профиль', payment.user_id)
+                    reply_markup: connectKeyboard
                 });
             }
         } catch (e) {

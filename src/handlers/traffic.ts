@@ -113,6 +113,9 @@ export const traffic = new Composer({ name: 'traffic' })
         if (!payment || Number(payment.user_id) !== context.from.id || !payment.traffic_gb) {
             return await context.answerCallbackQuery('❌ Счет не найден');
         }
+        if (payment.status === 'paid') {
+            return await context.answerCallbackQuery('✅ Оплата уже получена');
+        }
         if (payment.status !== 'pending') {
             return await context.answerCallbackQuery('❌ Счет уже обрабатывается');
         }

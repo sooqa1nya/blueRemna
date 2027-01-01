@@ -1,3 +1,6 @@
+import { connect } from './handlers/connect.js';
+import { commands } from './handlers/commands.js';
+import { callbackAnswerMiddleware, setupCallbackAnswer } from './middlewares/callback-answer.js';
 import { traffic } from './handlers/traffic.js';
 import { Bot } from 'gramio';
 
@@ -20,6 +23,16 @@ import { inlineQuery } from './handlers/inline-query.js';
 
 export const bot = new Bot(process.env.BOT_TOKEN as string)
     .onStart(() => console.log('🤖 Бот запущен'))
+    .onStart(async () => {
+        await bot.api.setMyCommands({
+            commands: [
+                { command: 'start', description: 'Главное меню' },
+                { command: 'sub', description: 'Моя подписка' },
+                { command: 'help', description: 'Помощь' },
+                { command: 'support', description: 'Поддержка' }
+            ]
+        }).catch(error => console.error('setMyCommands', error));
+    })
     .derive(async context => {
         if (context.is('message') || context.is('callback_query')) {
             const dbuser = await findUser(context.chatId || context.from?.id);
@@ -27,8 +40,11 @@ export const bot = new Bot(process.env.BOT_TOKEN as string)
         }
         return {};
     })
+    .use(callbackAnswerMiddleware)
     .use(authMiddleware)
     .extend(start)
+    .extend(commands)
+    .extend(connect)
     .extend(mainMenu)
     .extend(subPayment)
     .extend(activeKeys)
@@ -42,3 +58,5 @@ export const bot = new Bot(process.env.BOT_TOKEN as string)
     .extend(sceneCancel)
     .extend(emptyButton)
     .extend(inlineQuery);
+
+setupCallbackAnswer(bot);

@@ -1,9 +1,9 @@
 import { Composer, customEmoji, format, link } from 'gramio';
 import { acceptPolicy, findUser, upsertUser } from '../database/users.js';
-import { mainMenuKeyboard, policyKeyboard } from '../keyboards/main.js';
+import { policyKeyboard } from '../keyboards/main.js';
 import { escapeHtml } from '../utils/escape-html.js';
 import { parseReferrerId } from '../utils/referrer.js';
-import { mainMenuText } from '../utils/text/main-menu-text.js';
+import { mainMenuScreen } from '../utils/screens.js';
 
 
 export const start = new Composer({ name: 'start' })
@@ -50,10 +50,8 @@ ${customEmoji('🔒', '5282799161215856787')} ${link('Политика конф�
                 link_preview_options: { is_disabled: true }
             });
         } else {
-            await context.send(await mainMenuText(context.dbuser!), {
-                parse_mode: 'HTML',
-                reply_markup: await mainMenuKeyboard(user.trial_key, context.from.id)
-            });
+            const menu = await mainMenuScreen(user);
+            await context.send(menu.text, { parse_mode: 'HTML', reply_markup: menu.reply_markup });
         }
     })
     .callbackQuery('accept_policy', async context => {
@@ -71,8 +69,6 @@ ${customEmoji('🔒', '5282799161215856787')} ${link('Политика конф�
         }
         await context.answerCallbackQuery('✅ Политика принята!');
 
-        await context.editText(await mainMenuText(context.dbuser!), {
-            parse_mode: 'HTML',
-            reply_markup: await mainMenuKeyboard(Boolean(context.dbuser?.trial_key), context.from.id)
-        });
+        const menu = await mainMenuScreen(context.dbuser!);
+        await context.editText(menu.text, { parse_mode: 'HTML', reply_markup: menu.reply_markup });
     });

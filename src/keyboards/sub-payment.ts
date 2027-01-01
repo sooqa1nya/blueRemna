@@ -3,6 +3,7 @@ import { sendMainMenuKeyboard } from './main.js';
 import { finalPrice } from '../utils/final-price.js';
 import { getPriceById, getPricesByPlan } from '../database/sub_prices.js';
 import { getSubPlans } from '../database/sub_plans.js';
+import { priceLabel } from '../utils/format.js';
 import { backKeyboard } from './other.js';
 import { getUserSub } from '../database/user_sub.js';
 
@@ -42,7 +43,7 @@ export const pricesKeyboard = async (planId: number, userSale: number, isSub?: b
     );
 
     updatedPrices.forEach(async (x) => {
-        keyboard.text(`${x.amount}₽ [${x.months} мес]`, pricesData.pack({ priceId: x.id })).row();
+        keyboard.text(priceLabel(x.months, x.amount), pricesData.pack({ priceId: x.id })).row();
     });
 
     if (!!isSub) {
@@ -66,12 +67,14 @@ export const paymentRefBalanceData = new CallbackData('payment_bot')
 export const paymentServiceKeyboard = async (priceId: number, refBalance: string, userSale: number) => {
     const [price] = await getPriceById(priceId);
 
+    const amount = Number(await finalPrice(price.amount, userSale));
+
     return new InlineKeyboard()
         .columns(1)
-        .addIf(Number(refBalance) >= Number(await finalPrice(price.amount, userSale)), InlineKeyboard.text('Баланс бота', paymentRefBalanceData.pack({ priceId }), { icon_custom_emoji_id: '5357080225463149588' }))
         .text('СБП', sbpPlategaData.pack({ priceId }), { icon_custom_emoji_id: '5447186509029452373' })
         .text('CryptoBot', cryptoBotData.pack({ priceId }), { icon_custom_emoji_id: '5361914370068613491' })
         .text('Stars', starsData.pack({ priceId }), { icon_custom_emoji_id: '5321485469249198987' })
+        .addIf(Number(refBalance) >= amount, InlineKeyboard.text(`Баланс бота (${refBalance} ₽)`, paymentRefBalanceData.pack({ priceId }), { icon_custom_emoji_id: '5357080225463149588' }))
         .combine(backKeyboard(allPlansData.pack({ planId: Number(price.plan_id) })));
 };
 
@@ -92,5 +95,5 @@ export const paymentInvoiceKeyboard = async (paymentId: number, invoiceUrl: stri
 export const extendSubKeyboard = async (userId: string | number) => {
     const [userSub] = await getUserSub(userId);
     return new InlineKeyboard()
-        .text('Продлить', allPlansData.pack({ planId: Number(userSub.sub_plan_id) }), { icon_custom_emoji_id: '5280612808113829539' });
+        .text(userSub.is_trial ? 'Выбрать тариф' : 'Продлить', userSub.is_trial ? 'sub_buy' : allPlansData.pack({ planId: Number(userSub.sub_plan_id) }), { icon_custom_emoji_id: '5280612808113829539' });
 };

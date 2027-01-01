@@ -8,7 +8,7 @@ import { findUser } from '../database/users.js';
 import { finalPrice } from '../utils/final-price.js';
 import { getPriceById } from '../database/sub_prices.js';
 import { getUserSub } from '../database/user_sub.js';
-import { copyWebappMenuKeyboard } from '../keyboards/other.js';
+import { connectKeyboard } from '../keyboards/other.js';
 import { fulfillPayment } from '../utils/fulfill-payment.js';
 import { canBuyTraffic } from '../utils/add-traffic.js';
 import { TRAFFIC_PACKS } from '../utils/traffic-fields.js';
@@ -112,18 +112,10 @@ export const starsPayment = new Composer({ name: 'starsPayment' })
             return;
         }
 
-        const text = `
-✅ Подписка активирована
-
-ℹ️ Подключение
- <i>- Если у вас установлен Happ, нажмите кнопку "Подключить в Happ"
- - У вас другой клиент? Нажмите кнопку "Скопировать" и добавьте ключ вручную</i>
-
-<b>❗️ Если вы не разобрались как подключиться к VPN нажмите кнопку "Помощь с подключением" или обратитесь в поддержку</b>
-        `;
+        const text = '✅ Подписка активирована\n\nНажмите «Подключиться», и бот по шагам поможет настроить VPN.';
 
         await context.send(text, {
             parse_mode: 'HTML',
-            reply_markup: await copyWebappMenuKeyboard('👤 Профиль', String(context.from.id))
+            reply_markup: connectKeyboard
         });
     });

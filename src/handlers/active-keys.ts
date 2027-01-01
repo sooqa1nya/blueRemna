@@ -11,60 +11,27 @@ import { platega } from '../services/platega/index.js';
 import { addPayment, getPayment } from '../database/payment.js';
 import { cryptoBot } from '../services/crypto-bot/index.js';
 import { getPlanById, getSubPlans } from '../database/sub_plans.js';
+import { settingsScreen, subscriptionScreen } from '../utils/screens.js';
 import { safeEdit } from '../utils/safe-edit.js';
 import { escapeHtml } from '../utils/escape-html.js';
-import { GB, trafficFields, trafficState } from '../utils/traffic-fields.js';
+import { trafficFields } from '../utils/traffic-fields.js';
 import { withUserLock } from '../utils/user-lock.js';
 import { recalculateSubscription } from '../utils/recalculateSubscription.js';
 import { getMonthPrice, getPricesByPlan } from '../database/sub_prices.js';
 import { finalPrice } from '../utils/final-price.js';
+import { priceLabel } from '../utils/format.js';
 
 
 export const activeKeys = new Composer({ name: 'activeKeys' })
     // Профиль пользователя
     .callbackQuery('user_sub', async context => {
-        const [userSub] = await getUserSub(context.from.id);
-        if (!userSub) {
-            return await context.editText('❗️ У вас нет активной подписки.\n\n✅ Чтобы приобрести подписку, вернитесь в главное меню и выберите пункт "Купить подписку".', { reply_markup: keyboard.backToMainMenuKeyboard });
-        }
+        const { text, reply_markup } = await subscriptionScreen(context.from.id);
+        await context.editText(text, { parse_mode: 'HTML', reply_markup, link_preview_options: { is_disabled: true } });
+    })
 
-        const user = await remnawave.getUserByUserId(userSub.rw_user_id);
-        if (!user) {
-            return await context.answerCallbackQuery('❌ Ошибка при получении данных о подписке. Попробуйте позже.');
-        }
-
-        const expire = new Date(user.response.expireAt);
-        const daysRemaining = Math.ceil((expire.getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
-
-        const [plan] = await getPlanById(Number(userSub.sub_plan_id));
-
-        let trafficText = '';
-        if (plan.tag !== 'default') {
-            const used = user.response.userTraffic.usedTrafficBytes;
-            const state = trafficState(user.response, plan);
-            if (state === 'out') {
-                trafficText = '\n🛑 <b>Трафик «Белые списки» закончился.</b> Докупите пакет или дождитесь сброса 1-го числа.\n';
-            } else {
-                trafficText = `\n📶 Трафик «Белые списки»: <code>${(used / GB).toFixed(1)} из ${(user.response.trafficLimitBytes / GB).toFixed(1)} ГБ</code>\n`;
-                if (state === 'low') trafficText += '⚠️ <b>Трафик скоро закончится.</b>\n';
-            }
-        }
-        const showTraffic = plan.tag !== 'default' && daysRemaining > 0;
-
-        const text = `
-👤 Подписка: <code>${userSub.username}</code>
-    
-📋 Тариф: <code>${plan.name}</code>
-📆 Действует до: <code>${expire.toLocaleDateString('ru-RU')}</code>
-⏳ Осталось: <code>${daysRemaining > 0 ? daysRemaining : '0'}д</code>
-${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>${user.response.hwidDeviceLimit}</code>\n` : ''}${trafficText}
-`;
-
-        await context.editText(text, {
-            reply_markup: await keyboard.userKeyKeyboard(userSub.id, user.response.subscriptionUrl, userSub.is_limit_extended, showTraffic),
-            parse_mode: 'HTML',
-            link_preview_options: { is_disabled: true }
-        });
+    .callbackQuery('sub_settings', async context => {
+        const { text, reply_markup } = await settingsScreen(context.from.id);
+        await context.editText(text, { parse_mode: 'HTML', reply_markup });
     })
 
     // Расширение лимита устройств
@@ -307,6 +274,9 @@ ${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>$
         if (!payment || Number(payment.user_id) !== context.from.id || payment.months !== 0 || payment.traffic_gb) {
             return context.answerCallbackQuery('❌ Счет не найден');
         }
+        if (payment.status === 'paid') {
+            return await context.answerCallbackQuery('✅ Оплата уже получена');
+        }
         if (payment.status !== 'pending') {
             return context.answerCallbackQuery('❌ Счет уже обрабатывается');
         }
@@ -438,7 +408,7 @@ ${user.response.hwidDeviceLimit ? `\n📱 Лимит устройств: <code>$
 
         for (let i = 0; i < updatedPrices.length; i++) {
             const element = updatedPrices[i];
-            pricesText += `${element.amount}₽ [${element.months} мес]${updatedPrices.length - 1 !== i ? '\n' : ''}`;
+            pricesText += `${priceLabel(element.months, element.amount)}${updatedPrices.length - 1 !== i ? '\n' : ''}`;
         }
 
         const text = `

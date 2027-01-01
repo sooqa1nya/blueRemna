@@ -109,6 +109,26 @@ export const initDatabase = async () => {
         await sql`ALTER TABLE user_sub ADD COLUMN IF NOT EXISTS traffic_period VARCHAR(7)`;
         await sql`ALTER TABLE user_sub ADD COLUMN IF NOT EXISTS traffic_warned VARCHAR(32)`;
 
+        const [trialColumn] = await sql`
+            SELECT 1 FROM information_schema.columns
+            WHERE table_name = 'user_sub' AND column_name = 'is_trial'
+        `;
+        if (!trialColumn) {
+            // Один раз: пробными считаем тех, кто брал пробный период и ни разу не оплачивал подписку
+            await sql.begin(async tx => {
+                await tx`ALTER TABLE user_sub ADD COLUMN is_trial BOOLEAN NOT NULL DEFAULT FALSE`;
+                await tx`
+                    UPDATE user_sub s SET is_trial = TRUE
+                    FROM users u
+                    WHERE u.id = s.id AND u.trial_key = TRUE
+                      AND NOT EXISTS (
+                          SELECT 1 FROM payments p
+                          WHERE p.user_id = s.id AND p.months > 0 AND p.status = 'paid'
+                      )
+                `;
+            });
+        }
+
         await sql`
             CREATE TABLE IF NOT EXISTS settings (
                 id SERIAL PRIMARY KEY,

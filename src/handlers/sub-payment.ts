@@ -5,6 +5,7 @@ import { fulfillPayment } from '../utils/fulfill-payment.js';
 import { isPaymentPaid } from '../utils/is-payment-paid.js';
 import { isPlanMismatch, PLAN_MISMATCH_TEXT } from '../utils/plan-mismatch.js';
 import { debitRefBalance, updateRefBalance } from '../database/users.js';
+import { formatDate, monthsText } from '../utils/format.js';
 import { getPlanById } from '../database/sub_plans.js';
 import { platega } from '../services/platega/index.js';
 import { getPriceById } from '../database/sub_prices.js';
@@ -18,14 +19,14 @@ export const subPayment = new Composer({ name: 'subPayment' })
     // Тарифный план [Покупка подписки]
     .callbackQuery('sub_buy', async context => {
         const [userSub] = await getUserSub(context.from.id);
-        if (!!userSub) {
+        if (userSub && !userSub.is_trial) {
             await context.editText('❌ У вас уже есть действующая подписка, вернитесь в главное меню и попробуйте снова', {
                 reply_markup: keyboard.backToMainMenuKeyboard
             });
             return;
         }
 
-        await context.editText(`📋 Выберите тарифный план`, {
+        await context.editText(userSub ? '📋 Выберите тарифный план. Оставшиеся дни пробного периода сохранятся.' : '📋 Выберите тарифный план', {
             reply_markup: await keyboard.allPlansKeyboard(),
             parse_mode: 'HTML'
         });
@@ -49,14 +50,28 @@ ${hosts ? `Доступ к серверам:
         `;
 
         await context.editText(text, {
-            reply_markup: await keyboard.pricesKeyboard(context.queryData.planId, context.dbuser!.sale, !!userSub),
+            reply_markup: await keyboard.pricesKeyboard(context.queryData.planId, context.dbuser!.sale, !!userSub && !userSub.is_trial),
             parse_mode: 'HTML'
         });
     })
 
     // Способы оплаты
     .callbackQuery(keyboard.pricesData, async context => {
-        await context.editText('💳 Выберите способ оплаты', {
+        const [price] = await getPriceById(context.queryData.priceId);
+        const [plan] = await getPlanById(Number(price.plan_id));
+        const amount = await finalPrice(price.amount, context.dbuser!.sale);
+        const [userSub] = await getUserSub(context.from.id);
+        const user = userSub ? (await remnawave.getUserByUserId(userSub.rw_user_id).catch(() => undefined))?.response : undefined;
+
+        // Дни добавляются к действующей подписке или отсчитываются от сегодня
+        let until = '';
+        if (!userSub || user) {
+            const date = new Date(Math.max(Date.now(), user ? new Date(user.expireAt).getTime() : 0));
+            date.setDate(date.getDate() + price.months * 30);
+            until = `\nПодписка будет действовать до ${formatDate(date)}`;
+        }
+
+        await context.editText(`💳 Оплата\n${plan.name}, ${monthsText(price.months)}\nК оплате: ${amount} ₽${until}\n\nВыберите способ оплаты:`, {
             reply_markup: await keyboard.paymentServiceKeyboard(context.queryData.priceId, context.dbuser!.ref_balance, context.dbuser!.sale)
         });
     })
@@ -225,19 +240,11 @@ ${hosts ? `Доступ к серверам:
             return;
         }
 
-        const text = `
-✅ Подписка активирована
-
-ℹ️ Подключение
- <i>- Если у вас установлен Happ, нажмите кнопку "Подключить в Happ"
- - У вас другой клиент? Нажмите кнопку "Скопировать" и добавьте ключ вручную</i>
-
-<b>❗️ Если вы не разобрались как подключиться к VPN нажмите кнопку "Помощь с подключением" или обратитесь в поддержку</b>
-`;
+        const text = '✅ Подписка активирована\n\nНажмите «Подключиться», и бот по шагам поможет настроить VPN.';
 
         await context.editText(text, {
             parse_mode: 'HTML',
-            reply_markup: await keyboard.copyWebappMenuKeyboard('👤 Профиль', String(context.from.id))
+            reply_markup: keyboard.connectKeyboard
         });
     })
 
@@ -246,6 +253,9 @@ ${hosts ? `Доступ к серверам:
         const [payment] = await getPayment(context.queryData.paymentId);
         if (!payment || Number(payment.user_id) !== context.from.id || payment.months === 0) {
             return context.answerCallbackQuery('❌ Счет не найден');
+        }
+        if (payment.status === 'paid') {
+            return await context.answerCallbackQuery('✅ Оплата уже получена');
         }
         if (payment.status !== 'pending') {
             return context.answerCallbackQuery('❌ Счет уже обрабатывается');
@@ -272,18 +282,10 @@ ${hosts ? `Доступ к серверам:
             });
         } catch { }
 
-        const text = `
-✅ Подписка активирована
-
-ℹ️ Подключение
- <i>- Если у вас установлен Happ, нажмите кнопку "Подключить в Happ"
- - У вас другой клиент? Нажмите кнопку "Скопировать" и добавьте ключ вручную</i>
-
-<b>❗️ Если вы не разобрались как подключиться к VPN нажмите кнопку "Помощь с подключением" или обратитесь в поддержку</b>
-`;
+        const text = '✅ Подписка активирована\n\nНажмите «Подключиться», и бот по шагам поможет настроить VPN.';
 
         await context.editText(text, {
             parse_mode: 'HTML',
-            reply_markup: await keyboard.copyWebappMenuKeyboard('👤 Профиль', String(context.from.id))
+            reply_markup: keyboard.connectKeyboard
         });
     });

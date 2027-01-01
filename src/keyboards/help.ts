@@ -9,6 +9,7 @@ export const listClientsKeyboard = new InlineKeyboard()
 
 export const helpKeyboard = () => new InlineKeyboard()
     .combine(listClientsKeyboard)
+    .row()
     .combine(supportKeyboard)
     .combine(backToMainMenuKeyboard);
 

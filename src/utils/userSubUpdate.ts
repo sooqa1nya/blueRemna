@@ -2,7 +2,7 @@ import { getPlanByTag, getSubPlans } from '../database/sub_plans.js';
 import { trafficFields } from './traffic-fields.js';
 import { withUserLock } from './user-lock.js';
 import { getMonthPrice } from '../database/sub_prices.js';
-import { createUserSub, getUserSub, updateUserSubPlanID } from '../database/user_sub.js';
+import { createUserSub, endTrial, getUserSub, updateUserSubPlanID } from '../database/user_sub.js';
 import { remnawave } from '../services/remnawave/index.js';
 
 
@@ -24,8 +24,11 @@ const applySubUpdate = async (userId: string | number, { days = 3, planId }: { d
     const [userSub] = await getUserSub(userId);
     const currentPlanId = userSub?.sub_plan_id ? Number(userSub.sub_plan_id) : undefined;
 
-    // У действующей подписки тариф всегда остаётся текущим
-    const subPlanId = currentPlanId ?? planId ?? (await getPlanByTag('bs'))[0].id;
+    // Первая оплата после пробного периода: тариф берётся из покупки, оставшиеся дни сохраняются
+    const fromTrial = !!userSub?.is_trial && !!planId;
+
+    // У действующей платной подписки тариф всегда остаётся текущим
+    const subPlanId = (fromTrial ? planId : currentPlanId) ?? planId ?? (await getPlanByTag('bs'))[0].id;
     if (planId && planId !== subPlanId) {
         days = await convertDays(days, planId, subPlanId);
     }
@@ -51,7 +54,7 @@ const applySubUpdate = async (userId: string | number, { days = 3, planId }: { d
         });
         if (!user) throw new Error('RemnaWave: не удалось создать пользователя');
 
-        await createUserSub(Number(userId), user.response.id, profileUsername, String(subPlanId));
+        await createUserSub(Number(userId), user.response.id, profileUsername, String(subPlanId), !planId);
         return;
     }
 
@@ -69,5 +72,14 @@ const applySubUpdate = async (userId: string | number, { days = 3, planId }: { d
     });
     if (!updated) throw new Error('RemnaWave: не удалось продлить подписку');
 
-    if (!currentPlanId) await updateUserSubPlanID(Number(userId), subPlanId);
+    if (fromTrial) {
+        // Дни уже выданы: ошибка базы не должна приводить к повторной выдаче
+        try {
+            await endTrial(Number(userId), subPlanId);
+        } catch (error) {
+            console.error('Не удалось завершить пробный период', userId, error);
+        }
+    } else if (!currentPlanId) {
+        await updateUserSubPlanID(Number(userId), subPlanId);
+    }
 };

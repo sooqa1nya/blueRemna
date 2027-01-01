@@ -2,10 +2,19 @@ import sql from './index.js';
 import { IUserSub } from './types.js';
 
 
-export const createUserSub = async (id: number, rwId: number, username: string, subPlanId: string): Promise<void> => {
+export const createUserSub = async (id: number, rwId: number, username: string, subPlanId: string, isTrial = false): Promise<void> => {
     await sql`
-        INSERT INTO user_sub (id, rw_user_id, username, sub_plan_id)
-        VALUES (${id}, ${rwId}, ${username}, ${subPlanId})
+        INSERT INTO user_sub (id, rw_user_id, username, sub_plan_id, is_trial)
+        VALUES (${id}, ${rwId}, ${username}, ${subPlanId}, ${isTrial})
+    `;
+};
+
+// Пробная подписка стала платной на выбранном тарифе
+export const endTrial = async (userId: number, planId: number) => {
+    await sql`
+        UPDATE user_sub
+        SET is_trial = FALSE, sub_plan_id = ${planId}
+        WHERE id = ${userId}
     `;
 };
 

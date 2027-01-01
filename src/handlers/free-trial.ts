@@ -1,38 +1,56 @@
 import { Composer } from 'gramio';
+import { getPlanByTag } from '../database/sub_plans.js';
+import { getUserSub } from '../database/user_sub.js';
+import { remnawave } from '../services/remnawave/index.js';
+import { escapeHtml } from '../utils/escape-html.js';
+import { daysText } from '../utils/format.js';
+import { BASE_LIMIT, GB } from '../utils/traffic-fields.js';
 import { getFreeTrial } from '../database/settings.js';
 import { resetFreeTrial, useFreeTrial } from '../database/users.js';
-import { copyWebappMenuKeyboard } from '../keyboards/other.js';
+import { connectKeyboard } from '../keyboards/other.js';
 import { freeTrialInfoKeyboard } from '../keyboards/free-trial.js';
 import { backToMainMenuKeyboard } from '../keyboards/main.js';
 import { userSubUpdate } from '../utils/userSubUpdate.js';
 
 
+const UNAVAILABLE = '🚫 Пробный период доступен один раз и только тем, у кого ещё нет подписки';
+
 export const freeTrial = new Composer({ name: 'freeTrial' })
     .callbackQuery('free_trial_info', async context => {
-        if (context.dbuser?.trial_key) {
-            return await context.editText('🚫 Вы уже активировали пробную подписку', {
-                reply_markup: backToMainMenuKeyboard
-            });
+        const [userSub] = await getUserSub(context.from.id);
+        if (context.dbuser?.trial_key || userSub) {
+            return await context.editText(UNAVAILABLE, { reply_markup: backToMainMenuKeyboard });
         }
 
-        const text = `
-🎁 *Пробная подписка*
+        const days = await getFreeTrial() ?? 3;
+        const [plan] = await getPlanByTag('bs');
+        const hosts = [...new Set([
+            ...(await remnawave.getHostsByTag('bs').catch(() => undefined) ?? []),
+            ...(await remnawave.getHostsByTag('default').catch(() => undefined) ?? [])
+        ])];
 
-⏳ Длительность (дни): \`${await getFreeTrial()}\`
+        const text = `🎁 <b>Бесплатный пробный период на ${daysText(days)}</b>
 
-❗️ Что бы получить инструкцию по подключению нажмите кнопку *"Помощь с подключением"*
-
-ℹ️ Если у вас не получилось подключиться - обратитесь в поддержку *(кнопка "Поддержка")*, поможем с настройкой и подключением
-        `;
+Что вы получите:
+• тариф «${escapeHtml(plan.name)}»
+• ${BASE_LIMIT / GB} ГБ трафика на серверах белых списков
+• обычные серверы без лимита трафика
+• до 5 устройств
+${hosts.length ? `\nСерверы:\n<blockquote expandable>${hosts.map(escapeHtml).join('\n')}</blockquote>\n` : ''}
+Оплата и карта не нужны, списаний после окончания не будет. Пробный период даётся один раз.`;
 
         await context.editText(text, {
-            parse_mode: 'Markdown',
-            link_preview_options: { is_disabled: true },
+            parse_mode: 'HTML',
             reply_markup: freeTrialInfoKeyboard
         });
     })
 
     .callbackQuery('free_trial', async context => {
+        const [userSub] = await getUserSub(context.from.id);
+        if (userSub) {
+            return await context.editText(UNAVAILABLE, { reply_markup: backToMainMenuKeyboard });
+        }
+
         const trialActivated = await useFreeTrial(context.from.id);
         if (!trialActivated) {
             return await context.editText('🚫 Вы уже активировали пробную подписку', {
@@ -49,20 +67,12 @@ export const freeTrial = new Composer({ name: 'freeTrial' })
             return await context.answerCallbackQuery('❌ Ошибка выдачи подписки, попробуйте позже');
         }
 
-        const text = `
-✅ Ваша пробная подписка активирована
-
-ℹ️ Подключение
- _- Если у вас установлен Happ, нажмите кнопку "Подключить в Happ"
- - У вас другой клиент? Нажмите кнопку "Скопировать" и добавьте ключ вручную_
-
-*❗️ Если вы не разобрались как подключиться к VPN нажмите кнопку "Помощь с подключением" или обратитесь в поддержку*
-            `;
+        const text = '✅ Подписка активирована\n\nНажмите «Подключиться», и бот по шагам поможет настроить VPN.';
 
         await context.editText(text, {
-            parse_mode: 'Markdown',
+            parse_mode: 'HTML',
             link_preview_options: { is_disabled: true },
-            reply_markup: await copyWebappMenuKeyboard('👤 Профиль', context.from.id)
+            reply_markup: connectKeyboard
         });
 
         try {

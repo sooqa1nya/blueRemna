@@ -29,6 +29,7 @@ export interface IUserSub {
     username: string;
     sub_plan_id: string;
     is_limit_extended: boolean;
+    is_trial: boolean;
     traffic_period: string | null;
     traffic_warned: string | null;
 }
