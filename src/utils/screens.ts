@@ -104,7 +104,7 @@ export const subscriptionScreen = async (userId: number) => {
     keyboard.text(userSub.is_trial ? 'Выбрать тариф' : 'Продлить', userSub.is_trial ? 'sub_buy' : allPlansData.pack({ planId: Number(userSub.sub_plan_id) }), { icon_custom_emoji_id: '5280612808113829539' }).row()
         .addIf(active && plan.tag !== 'default', InlineKeyboard.text('Докупить трафик', 'buy_traffic', { icon_custom_emoji_id: '5303011736872332979' }))
         .text('Мои устройства', 'user_hwid_devices', { icon_custom_emoji_id: '5280596985454309850' }).row()
-        .text('Настройки', 'sub_settings').row()
+        .text('Настройки', 'sub_settings', { icon_custom_emoji_id: '5314460569200276522' }).row()
         .combine(backKeyboard('main_menu'));
 
     return { text: lines.join('\n'), reply_markup: keyboard };
